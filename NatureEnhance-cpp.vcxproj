@@ -255,6 +255,7 @@
     <ClInclude Include="Librarys\srell.hpp" />
     <ClInclude Include="Librarys\srell_ucfdata2.h" />
     <ClInclude Include="Librarys\srell_updata3.h" />
+    <ClInclude Include="Librarys\xxhash.hpp" />
     <ClInclude Include="Librarys\utf8.h" />
     <ClInclude Include="Librarys\utf8\checked.h" />
     <ClInclude Include="Librarys\utf8\core.h" />
@@ -263,6 +264,7 @@
     <ClInclude Include="Librarys\utf8\cpp20.h" />
     <ClInclude Include="Librarys\utf8\unchecked.h" />
     <ClInclude Include="NatureEnhance\DataStruct.h" />
+    <ClInclude Include="NatureEnhance\DefaultArray.h" />
     <ClInclude Include="NatureEnhance\ErrorTraceback.h" />
     <ClInclude Include="NatureEnhance\GameMakerMath.h" />
     <ClInclude Include="NatureEnhance\Instance.h" />
@@ -293,6 +295,7 @@
     <ClCompile Include="NatureEnhance\Base64.cpp" />
     <ClCompile Include="NatureEnhance\Camera.cpp" />
     <ClCompile Include="NatureEnhance\DataStruct.cpp" />
+    <ClCompile Include="NatureEnhance\DefaultArray.cpp" />
     <ClCompile Include="NatureEnhance\ErrorTraceback.cpp" />
     <ClCompile Include="NatureEnhance\FrameSortGuard.cpp" />
     <ClCompile Include="NatureEnhance\GameMakerMath.cpp" />
@@ -307,6 +310,7 @@
     <ClCompile Include="NatureEnhance\RopeCalculate.cpp" />
     <ClCompile Include="NatureEnhance\Regex.cpp" />
     <ClCompile Include="NatureEnhance\String.cpp" />
+    <ClCompile Include="NatureEnhance\VarResolver.cpp" />
     <ClCompile Include="NatureEnhance\d3d_adapter8.cpp" />
     <ClCompile Include="NatureEnhance\d3d_adapter9.cpp" />
     <ClCompile Include="NatureEnhance\d3d_version.cpp" />

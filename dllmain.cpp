@@ -1,8 +1,10 @@
 ﻿// dllmain.cpp : 定义 DLL 应用程序的入口点。
 #include "pch.h"
 #include "Gmapi.h"
+#include "NatureEnhance/DefaultArray.h"
 #include "NatureEnhance/ErrorTraceback.h"
 #include "NatureEnhance/FrameSortGuard.h"
+#include "NatureEnhance/VarResolver.h"
 
 gm::CGMAPI* gmapi = nullptr;
 
@@ -30,6 +32,12 @@ BOOL APIENTRY DllMain( HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReser
 
             // GM8.0 动画段排序守卫（同上）
             framesort::Install();
+
+            // GM8.0 variable_* 名字解析缓存（同上）
+            varres::Install();
+
+            // scrDefaultArray 的 C++ 写出层地址解析（仅读校验，无字节改动）
+            defaultarray::Install();
         }
         break;
 
@@ -38,8 +46,10 @@ BOOL APIENTRY DllMain( HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReser
             break;
 
         case DLL_PROCESS_DETACH:
-            // 先还原 runner 的钩子/补丁：宿主可能在 runner 仍在执行 GML 时
-            // 释放本 DLL，残留的 detour 会让之后的调用跳进已释放的映像
+            // 先还原 runner 的钩子/补丁（安装逆序）：宿主可能在 runner 仍在
+            // 执行 GML 时释放本 DLL，残留的 detour 会让之后的调用跳进已释放的映像
+            defaultarray::Uninstall();
+            varres::Uninstall();
             framesort::Uninstall();
             errtrace::Uninstall();
             gm::CGMAPI::Destroy();

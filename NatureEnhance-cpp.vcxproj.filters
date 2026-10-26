@@ -99,6 +99,12 @@
     <ClInclude Include="NatureEnhance\RunnerHook.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="NatureEnhance\VarResolver.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="NatureEnhance\DefaultArray.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="Direct3D_8\activecf.h">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -480,6 +486,9 @@
     <ClInclude Include="Librarys\base64.hpp">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="Librarys\xxhash.hpp">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="NatureEnhance\LoadPicture.h">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -558,6 +567,12 @@
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="NatureEnhance\String.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="NatureEnhance\VarResolver.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="NatureEnhance\DefaultArray.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="NatureEnhance\Video.cpp">

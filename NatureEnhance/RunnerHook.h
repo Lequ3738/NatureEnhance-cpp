@@ -21,6 +21,20 @@ constexpr std::uint32_t RVA_ErrorDisplaySink = 0x13F2AC; // GM80_ErrorDisplaySin
 // (RVA_SuppressJnz below) is applied.
 constexpr std::uint32_t RVA_ScriptCallWrap = 0x1290FC;
 
+// ---- Variable-name resolver (see VarResolver.cpp) ----
+// Shared resolver behind every variable_local_* / variable_global_* builtin:
+// eax = GM AnsiString of the name -> eax = name id, plain ret. Both lookup
+// tiers inside are linear string scans over all known names, so name-driven
+// GML pays O(N) per call; the hook adds a byte-exact cache in front and
+// delegates every unknown name to the original, keeping id assignment and the
+// case-sensitive matching semantics untouched.
+// The instruction boundary sits at offset 5 (push ebp/mov ebp,esp/push
+// ecx/push ebx), so this site carries its own 5-byte detour - InlineHook's
+// fixed 9-byte prologue replay would cut into the following mov.
+constexpr std::uint32_t RVA_VarNameResolve = 0x1263D8; // sub_5263D8
+inline constexpr unsigned char SIG_VarNameResolve[12] = {
+    0x55, 0x8B, 0xEC, 0x51, 0x53, 0x89, 0x45, 0xFC, 0x8B, 0x45, 0xFC, 0xE8 };
+
 // ---- Patch site: skip the native "In script <name>:" prepend on script failure ----
 constexpr std::uint32_t RVA_SuppressJnz = 0x129248; // 75 3C (jnz) -> EB 3C (jmp)
 
@@ -44,6 +58,17 @@ inline constexpr unsigned char SIG_ShowErrorImpl[12] = {
 constexpr std::uint32_t RVA_SourceDecompress = 0x143CB0; // sub_543CB0
 inline constexpr unsigned char SIG_SourceDecompress[12] = {
     0x53, 0x56, 0x8B, 0xF2, 0x8B, 0xD8, 0x8B, 0xD6, 0x8B, 0x43, 0x0C, 0xE8 };
+
+// ---- DefaultArray write path (see DefaultArray.cpp) ----
+// The write inner behind variable_local_array_set/array2_set (both builtins
+// funnel into it after their own index checks): eax = self instance, edx =
+// name id, ecx = flat index (2D flat = 32000*row + col), ebx = writable
+// RValue block whose +0 type byte gets set to 1, stack = value RValue.
+// Callee-clean single stack arg. Instance variable list shape (walked by the
+// same function): {entries* @+4, count @+8}, entry stride 0x28, id at +0.
+constexpr std::uint32_t RVA_INNER_VarLocalSet = 0x125E20;
+inline constexpr unsigned char SIG_INNER_VarLocalSet[10] = {
+    0x55, 0x8B, 0xEC, 0x53, 0x56, 0x57, 0x8B, 0xF0, 0x81, 0xFA };
 
 // ---- Runner string literals reused as concat sources ----
 constexpr std::uint32_t RVA_LitInScript = 0x129300; // "In script "
