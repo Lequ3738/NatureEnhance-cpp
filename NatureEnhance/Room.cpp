@@ -8,7 +8,7 @@
 std::vector<int> DrawSpritesList;
 
 // 同房间热重载会话追踪：记录本房间内由 .bin 生成的内容，重载时先清除再重建。
-// 房间切换（正常 Room Start）只丢弃记录不触碰内容，防止操作已销毁的列表。
+// 正常切房只丢弃记录，不碰内容，防止操作已销毁的列表。
 static std::vector<int> LiveTiles;
 static std::vector<int> LiveInstances;
 struct LiveSpriteRef
@@ -20,18 +20,17 @@ struct LiveSpriteRef
 static std::vector<LiveSpriteRef> LiveSprites;
 
 // Live 增量协议（编辑器 delta v2）：编辑器会话 id → 游戏侧句柄/位置
-static std::unordered_map<std::string, int> s_resCache;          // 资源名 → id（GetResource 结果缓存，execute_string 开销大头）
-static std::unordered_map<int, int> s_tileById;                  // id → tile handle
+static std::unordered_map<std::string, int> s_resCache;          // 资源名 → id（同名重复解析是执行字符串的开销大头）
+static std::unordered_map<int, int> s_tileById;                  // id → tile 句柄
 static std::unordered_map<int, LiveSpriteRef> s_sprRefById;      // id → 绘制列表引用
 static std::unordered_map<int, int> s_instById;                  // id → 实例 id
 static unsigned int s_expectedSeq = 0;                           // 下一 delta 的序号（全量后清 0）
 
-// 最近一次房间操作摘要：全量=创建统计，增量=整批 op 摘要，RoomTilesLastSummary 取回。
-// 批内 op 数超过 DeltaDetailMaxOps 时退化为聚合计数，防大批量 delta 刷出超长日志行
+// 最近一次房间操作摘要：全量=创建统计，增量=整批 op 摘要。批内 op 数超过 DeltaDetailMaxOps 时退化为聚合计数。
 static std::string s_lastSummary;
 static const UINT DeltaDetailMaxOps = 8;
 
-// 资源名解析缓存：同名资源每拍重复解析是全量/增量共同的执行字符串开销大头
+// 资源名解析缓存：全量与增量共用。
 static int GetResourceCached(const std::string& name)
 {
 	auto it = s_resCache.find(name);
@@ -65,14 +64,9 @@ static void AdjustSpritePositionsAfterDelete(int list, int pos)
 			kv.second.pos -= 1;
 }
 
-// 静默销毁：直接置 runner 的实例 destroyed 标记（GMINSTANCE+0x108）。
-// IDA 实证（GM8 runner 空工程.exe）：Inner_instance_destroy(0x4E5310) =
-// 「InnerInstanceDestroy 执行 ev_destroy 事件」+「*(BYTE*)(inst+264)=1」两步，
-// 标记即 runner 的延迟回收机制——只置标记 = instance_destroy 去掉事件。
-// 勿用 instance_change：INNER_instance_change(0x4E5320) 的 perf=false 是
-// 「标记旧实例 + gm_room_instance_add 新建空壳（新 id，仅拷 x/y 等字段）」，
-// 并非就地变形；且对已标记实例再调 instance_destroy 时事件照常执行
-// （InstDestroy 不检查标记）——会触发敌人死亡掉落。
+// 静默销毁：只置 runner 的实例 destroyed 标记（GMINSTANCE+0x108），等于 instance_destroy 去掉事件。
+// 勿用 instance_change：它标记旧实例后新建空壳（新 id，仅拷 x/y），并非就地变形，
+// 且对已标记实例再调 instance_destroy 事件照常执行，会触发敌人死亡掉落。
 static void SilentDestroyById(int id)
 {
 	gm::PGMINSTANCE inst = gmapi->GetInstancePtr(id);

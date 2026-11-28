@@ -896,11 +896,11 @@ namespace xxh
 		{
 			if constexpr (N == 32)
 			{
-				return primes32[n - 1];
+				return primes32[static_cast<size_t>(n - 1)];
 			}
 			else
 			{
-				return primes64[n - 1];
+				return primes64[static_cast<size_t>(n - 1)];
 			}
 		}
 

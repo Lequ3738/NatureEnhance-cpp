@@ -1,22 +1,13 @@
 #pragma once
 
-namespace varres {
+namespace varres
+{
 
-// Installs the variable-name resolver cache:
-// the runner's shared name resolver behind every variable_local_* /
-// variable_global_* builtin resolves names by scanning two linear tables,
-// which makes name-driven GML pay O(N) per lookup. The hook keeps a byte-exact
-// xxhash cache in front of the original resolver; unknown names fall through
-// to it, so id assignment, name interning and the case-sensitive matching
-// semantics are preserved bit for bit - only the search is replaced.
-// No-op returning false when the runner bytes do not match the expected
-// GM8.0 signatures, so foreign runner versions keep their native behavior.
-bool Install();
+    // 变量名解析缓存：给 runner 的共享解析器前置字节精确缓存，未命中仍走原函数，
+    // id 分配与大小写语义不变。签名不符时返回 false 停用，异版本 runner 保持原生行为。
+    bool Install();
 
-// Restores the hooked runner bytes. Must run before this DLL's code
-// disappears: the host frees the plugin DLLs mid-shutdown while the runner is
-// still executing GML, and a leftover detour makes the very next call jump
-// into the freed image (observed as the close-time hang).
-void Uninstall();
+    // 还原被钩的 runner 字节。必须在 DLL 代码消失前执行：宿主可能在 runner 仍执行 GML 时释放本 DLL。
+    void Uninstall();
 
 } // namespace varres

@@ -1,21 +1,13 @@
 #pragma once
 
-namespace framesort {
+namespace framesort
+{
 
-// Keeps the room instance array's in-place depth sort out of GM80_RunFrame's
-// animation section. The section walks the array by index while Animation End
-// handlers re-enter the whole draw pipeline, and an instance created earlier
-// in the frame leaves the array unsorted, so a draw-entry sort would permute
-// the array mid-walk: shifted instances are visited twice, the frame renders
-// twice, and every one-shot per-frame draw gate is consumed by the first pass.
-// The guard sorts once before the walk and blocks the draw-entry sort until
-// the frame ends.
-// No-op returning false when the runner bytes do not match the expected GM8.0
-// signatures, so foreign runner versions keep their native behavior.
-bool Install();
+    // 动画段排序守卫：遍历前排一次序，动画段内屏蔽绘制入口的就地 depth 排序，帧末解除。
+    // 签名不符时返回 false 停用，异版本 runner 保持原生行为。
+    bool Install();
 
-// Restores the patched call sites. Runs before this DLL is freed: a leftover
-// patch would jump into the freed image.
-void Uninstall();
+    // 还原被改的调用点。必须在 DLL 释放前执行。
+    void Uninstall();
 
 } // namespace framesort

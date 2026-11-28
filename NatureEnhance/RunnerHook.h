@@ -1,209 +1,163 @@
 #pragma once
 
-// GM8.0 runner inline-hook plumbing and the RVA address table.
-// Single source of truth for every runner offset used by ErrorTraceback.
-// All RVAs and signatures were verified against the GM8.0 runner
-// (empty-project.exe, image base 0x400000); see the IDA database there.
+// GM8.0 runner 的 RVA 地址表与钩子基建，本文件是全部 runner 偏移的唯一出处。
+// 地址按 GM8.0 runner（空工程.exe，基址 0x400000）逐条核对。
 
 #include <cstddef>
 #include <cstdint>
 
-namespace gm80hook {
+namespace gm80hook
+{
 
-// ---- Detour targets ----
-constexpr std::uint32_t RVA_CallOpDispatch = 0x126FC0; // sub_526FC0 (eax=ctx, edx=callNode, ecx=result), plain ret
-constexpr std::uint32_t RVA_ShowError      = 0x13F44C; // ShowError  (eax=msg AnsiString, dl=fatal), plain ret
-constexpr std::uint32_t RVA_ErrorDisplaySink = 0x13F2AC; // GM80_ErrorDisplaySink (eax=text AnsiString, dl=fatal) - final display funnel for every error text
+    // ---- detour 目标 ----
+    constexpr std::uint32_t RVA_CallOpDispatch = 0x126FC0; // sub_526FC0（eax=ctx、edx=callNode、ecx=result），普通 ret
+    constexpr std::uint32_t RVA_ShowError      = 0x13F44C; // ShowError（eax=消息串、dl=fatal），普通 ret
+    constexpr std::uint32_t RVA_ErrorDisplaySink = 0x13F2AC; // GM80_ErrorDisplaySink（eax=文本串、dl=fatal），全部错误文本的最终显示出口
 
-// ScriptCallWrapper (sub_5290FC, RVA 0x1290FC) is deliberately NOT hooked:
-// a trampoline on it froze the game (cause unknown); the dispatch hook above
-// provides everything its error path needs. Only its 2-byte suppress patch
-// (RVA_SuppressJnz below) is applied.
-constexpr std::uint32_t RVA_ScriptCallWrap = 0x1290FC;
+    // ScriptCallWrapper（0x1290FC）刻意不挂钩：在它上面加 trampoline 会让游戏卡死（原因不明）。
+    // 错误路径所需信息由上面的分派钩提供，这里只打 2 字节抑制补丁（RVA_SuppressJnz）。
+    constexpr std::uint32_t RVA_ScriptCallWrap = 0x1290FC;
 
-// ---- Variable-name resolver (see VarResolver.cpp) ----
-// Shared resolver behind every variable_local_* / variable_global_* builtin:
-// eax = GM AnsiString of the name -> eax = name id, plain ret. Both lookup
-// tiers inside are linear string scans over all known names, so name-driven
-// GML pays O(N) per call; the hook adds a byte-exact cache in front and
-// delegates every unknown name to the original, keeping id assignment and the
-// case-sensitive matching semantics untouched.
-// The instruction boundary sits at offset 5 (push ebp/mov ebp,esp/push
-// ecx/push ebx), so this site carries its own 5-byte detour - InlineHook's
-// fixed 9-byte prologue replay would cut into the following mov.
-constexpr std::uint32_t RVA_VarNameResolve = 0x1263D8; // sub_5263D8
-inline constexpr unsigned char SIG_VarNameResolve[12] = {
-    0x55, 0x8B, 0xEC, 0x51, 0x53, 0x89, 0x45, 0xFC, 0x8B, 0x45, 0xFC, 0xE8 };
+    // ---- 变量名解析器（见 VarResolver.cpp） ----
+    // variable_local_*/variable_global_* 共用的名字解析器：eax=名字串 → eax=id，普通 ret。
+    // 两层查名都是线性扫描，故前置字节精确缓存；未命中仍走原函数，id 分配与大小写语义不变。
+    // 该点指令边界只有 5 字节，自带 detour（InlineHook 固定重放 9 字节会切进后续指令）。
+    constexpr std::uint32_t RVA_VarNameResolve = 0x1263D8; // sub_5263D8
 
-// ---- Patch site: skip the native "In script <name>:" prepend on script failure ----
-constexpr std::uint32_t RVA_SuppressJnz = 0x129248; // 75 3C (jnz) -> EB 3C (jmp)
+    // ---- 补丁点：脚本失败时跳过原生的 "In script <名字>:" 前置 ----
+    constexpr std::uint32_t RVA_SuppressJnz = 0x129248; // 75 3C（jnz）→ EB 3C（jmp）
+    inline constexpr unsigned char ORIG_SuppressJnz[2] = { 0x75, 0x3C };  // 原字节，卸载时还原
+    inline constexpr unsigned char PATCH_SuppressJmp[2] = { 0xEB, 0x3C };
 
-// ---- Runner string helpers invoked through pointers ----
-constexpr std::uint32_t RVA_LStrCatN = 0x005CB8; // eax=&destVar, edx=count, stack sources; push order == text order; callee-clean
-constexpr std::uint32_t RVA_LStrClr  = 0x005934; // eax=&strVar
+    // ---- 经指针调用的 runner 字符串助手 ----
+    constexpr std::uint32_t RVA_LStrCatN = 0x005CB8; // eax=&目标变量、edx=段数、栈=各段；压栈顺序即文本顺序；被调方清栈
+    constexpr std::uint32_t RVA_LStrClr  = 0x005934; // eax=&字符串变量
 
-// Native implementation of show_error(str, fatal), identified via its
-// SetFunction registration (edx operand at the "show_error" registration
-// call). Used to skip the location block for intentional show_error calls:
-// the runtime builtin table entry (+68) holds this pointer.
-constexpr std::uint32_t RVA_ShowErrorImpl = 0x163B28;
-inline constexpr unsigned char SIG_ShowErrorImpl[12] = {
-    0x55, 0x8B, 0xEC, 0x8B, 0x55, 0x10, 0xDD, 0x42, 0x20, 0xD8, 0x1D, 0x4C };
+    // show_error(str, fatal) 的原生实现，经其 SetFunction 注册识别；内建表项 +0x44 持有该指针。
+    // 用于跳过主动 show_error 的位置块。
+    constexpr std::uint32_t RVA_ShowErrorImpl = 0x163B28;
 
-// Decompresses a code object's stored source. The compiled exe does NOT keep
-// source text plainly at [codeObj+0x0C] - it is a compressed stream, and the
-// native error reporter decompresses it before counting lines. ABI:
-// eax = code object, edx = &AnsiString-variable; the callee clears the
-// variable first (safe to reuse) and returns with a plain ret.
-constexpr std::uint32_t RVA_SourceDecompress = 0x143CB0; // sub_543CB0
-inline constexpr unsigned char SIG_SourceDecompress[12] = {
-    0x53, 0x56, 0x8B, 0xF2, 0x8B, 0xD8, 0x8B, 0xD6, 0x8B, 0x43, 0x0C, 0xE8 };
+    // 解压代码对象里存的源码：编译后的 exe 不在 [codeObj+0x0C] 明文保存源码，原生报错器先解压再数行。
+    // ABI：eax=代码对象，edx=&AnsiString 变量；被调方先清变量再写，普通 ret。
+    constexpr std::uint32_t RVA_SourceDecompress = 0x143CB0; // sub_543CB0
 
-// ---- DefaultArray write path (see DefaultArray.cpp) ----
-// The write inner behind variable_local_array_set/array2_set (both builtins
-// funnel into it after their own index checks): eax = self instance, edx =
-// name id, ecx = flat index (2D flat = 32000*row + col), ebx = writable
-// RValue block whose +0 type byte gets set to 1, stack = value RValue.
-// Callee-clean single stack arg. Instance variable list shape (walked by the
-// same function): {entries* @+4, count @+8}, entry stride 0x28, id at +0.
-constexpr std::uint32_t RVA_INNER_VarLocalSet = 0x125E20;
-inline constexpr unsigned char SIG_INNER_VarLocalSet[10] = {
-    0x55, 0x8B, 0xEC, 0x53, 0x56, 0x57, 0x8B, 0xF0, 0x81, 0xFA };
+    // ---- DefaultArray 写路径（见 DefaultArray.cpp） ----
+    // variable_local_array_set/array2_set 共用的写内层：eax=self 实例、edx=名字 id、
+    // ecx=flat（二维 = 32000*行+列）、ebx=可写 RValue 块（+0 类型字节会被置 1）、栈=值 RValue；
+    // 被调方清一个栈参。实例变量表形态：{条目数组 @+4, 数量 @+8}，条目步长 0x28，id 在 +0。
+    constexpr std::uint32_t RVA_INNER_VarLocalSet = 0x125E20;
 
-// ---- Runner string literals reused as concat sources ----
-constexpr std::uint32_t RVA_LitInScript = 0x129300; // "In script "
-constexpr std::uint32_t RVA_LitColon    = 0x129314; // ":"
-constexpr std::uint32_t RVA_LitCR       = 0x129320; // "\r"
+    // ---- 复用的 runner 字符串字面量 ----
+    constexpr std::uint32_t RVA_LitInScript = 0x129300; // "In script "
+    constexpr std::uint32_t RVA_LitColon    = 0x129314; // ":"
+    constexpr std::uint32_t RVA_LitCR       = 0x129320; // "\r"
 
-// ---- Runtime globals ----
-constexpr std::uint32_t RVA_ScriptResArray  = 0x18F13C; // dword: script resource* array; [res+8]=code object
-constexpr std::uint32_t RVA_ScriptNameArray = 0x18F140; // dword: AnsiString name array
-constexpr std::uint32_t RVA_ScriptCount     = 0x18F144; // dword
-constexpr std::uint32_t RVA_ErrorInProgress = 0x18F194; // byte: set while a code error text is being assembled
-constexpr std::uint32_t RVA_ErrBufVarPtr    = 0x18FC98; // dword: address of the error-text AnsiString variable
-constexpr std::uint32_t RVA_BuiltinTable    = 0x18FBE8; // DOUBLE indirection: dword here -> array variable -> heap entries (same as the dispatcher's resolution)
+    // ---- 运行期全局 ----
+    constexpr std::uint32_t RVA_ScriptResArray  = 0x18F13C; // dword：脚本资源数组；[res+8]=代码对象
+    constexpr std::uint32_t RVA_ScriptNameArray = 0x18F140; // dword：AnsiString 名字数组
+    constexpr std::uint32_t RVA_ScriptCount     = 0x18F144; // dword
+    constexpr std::uint32_t RVA_ErrorInProgress = 0x18F194; // byte：拼代码错误文本期间置 1
+    constexpr std::uint32_t RVA_ErrBufVarPtr    = 0x18FC98; // dword：错误文本 AnsiString 变量的地址
+    constexpr std::uint32_t RVA_BuiltinTable    = 0x18FBE8; // 双重间接：此处 dword → 数组变量 → 堆条目，与分派器解析一致
 
-// ---- Error dialog switch ----
-// Runtime copy of the "display error messages" game setting (the settings
-// loader seeds it, so the byte mirrors the packaged game's setting).
-// GM80_ErrorDisplaySink shows error text only while the byte is nonzero;
-// clearing it suppresses every error dialog - including the one
-// execute_string() raises for code that fails to compile - while
-// error_occurred / error_last still report the failure to GML.
-// Writers must verify the pointer slot below equals
-// base+RVA_ErrorMsgEnabled first and write nothing on mismatch.
-constexpr std::uint32_t RVA_ErrorMsgEnabled  = 0x18D458; // byte: 1 = display error messages
-constexpr std::uint32_t RVA_pErrorMsgEnabled = 0x18FA58; // dword: ErrorDisplaySink's pointer to the flag
+    // ---- 错误弹窗开关 ----
+    // “显示错误信息”游戏设置的运行期副本，由设置加载器播种。
+    // GM80_ErrorDisplaySink 只在该字节非 0 时显示错误文本；清 0 压制全部错误弹窗，
+    // 包括 execute_string 对编译失败代码弹的框；error_occurred/error_last 仍向 GML 报告。
+    // 写入前必须校验下面的指针槽等于 base+RVA_ErrorMsgEnabled，不符则不写。
+    constexpr std::uint32_t RVA_ErrorMsgEnabled  = 0x18D458; // byte：1 = 显示错误信息
+    constexpr std::uint32_t RVA_pErrorMsgEnabled = 0x18FA58; // dword：ErrorDisplaySink 指向该开关的指针
 
-// ---- Builtin table entry ----
-constexpr std::uint32_t OFF_BuiltinFnPtr    = 0x44; // [entry+0x44] = implementation function pointer
+    // ---- 内建表项 ----
+    constexpr std::uint32_t OFF_BuiltinFnPtr    = 0x44; // [表项+0x44] = 实现函数指针
 
-// ---- Struct offsets ----
-constexpr std::uint32_t OFF_CtxCodeObj   = 0x0C; // [ctx+0x0C]    = code object of the executing code
-constexpr std::uint32_t OFF_CodeSource   = 0x0C; // [codeObj+0x0C] = stored (compressed) source AnsiString
-constexpr std::uint32_t OFF_NodeFuncId   = 0x04; // [callNode+0x04] = function id
-constexpr std::uint32_t OFF_NodePos      = 0x30; // [callNode+0x30] = 1-based char position of the call site
-constexpr std::uint32_t OFF_ScriptResCode = 0x08; // [scriptRes+0x08] = the script body's code object itself
-                                                 // (verified via sub_528B3C: codeObj+4=type, +8=compiled, +0xC=source)
+    // ---- 结构偏移 ----
+    constexpr std::uint32_t OFF_CtxCodeObj   = 0x0C; // [ctx+0x0C] = 执行中代码的代码对象
+    constexpr std::uint32_t OFF_CodeSource   = 0x0C; // [codeObj+0x0C] = 存的（压缩）源码串
+    constexpr std::uint32_t OFF_NodeFuncId   = 0x04; // [callNode+0x04] = 函数 id
+    constexpr std::uint32_t OFF_NodePos      = 0x30; // [callNode+0x30] = 调用点的 1 基字符位置
+    constexpr std::uint32_t OFF_ScriptResCode = 0x08; // [scriptRes+0x08] = 脚本体自身的代码对象
+                                                      // （sub_528B3C：codeObj+4=类型、+8=编译体、+0xC=源码）
 
-// ---- Function id ranges ----
-constexpr std::uint32_t FID_SCRIPT_BASE = 100000; // 100000..499999: script, id-100000 = script index
-constexpr std::uint32_t FID_EXT_BASE    = 500000; // >= 500000: extension function
+    // ---- 函数 id 区间 ----
+    constexpr std::uint32_t FID_SCRIPT_BASE = 100000; // 100000..499999：脚本，id-100000 = 脚本下标
+    constexpr std::uint32_t FID_EXT_BASE    = 500000; // ≥ 500000：扩展函数
 
-// ---- Expected bytes at the detour/patch sites (GM8.0 runner) ----
-inline constexpr unsigned char SIG_CallOpDispatch[16] = {
-    0x55, 0x8B, 0xEC, 0x81, 0xC4, 0x58, 0xFE, 0xFF, 0xFF, 0x53, 0x56, 0x57, 0x33, 0xDB, 0x89, 0x9D };
-inline constexpr unsigned char SIG_ScriptCallWrap[16] = {
-    0x55, 0x8B, 0xEC, 0x81, 0xC4, 0x6C, 0xFE, 0xFF, 0xFF, 0x53, 0x56, 0x57, 0x33, 0xDB, 0x89, 0x9D };
-inline constexpr unsigned char SIG_ShowError[16] = {
-    0x55, 0x8B, 0xEC, 0x33, 0xC9, 0x51, 0x51, 0x51, 0x51, 0x51, 0x51, 0x51, 0x51, 0x53, 0x8B, 0xDA };
-inline constexpr unsigned char SIG_ErrorDisplaySink[16] = {
-    0x55, 0x8B, 0xEC, 0x81, 0xC4, 0x2C, 0xFE, 0xFF, 0xFF, 0x53, 0x56, 0x57, 0x88, 0x55, 0xFB, 0x89 };
-inline constexpr unsigned char SIG_SuppressJnz[2] = { 0x75, 0x3C };
-inline constexpr unsigned char PATCH_SuppressJmp[2] = { 0xEB, 0x3C };
+    // ---- 动画段排序守卫（见 FrameSortGuard.cpp） ----
+    // 动画段按下标遍历房间实例数组并触发 Animation End；绘制驱动挂在该事件上，
+    // 每次进入 ScreenRegion 都会就地按 depth 排序同一数组。帧内新建实例让数组失序，
+    // 排序在遍历途中重排，部分实例一帧被访问两次、整帧绘制两遍。
+    constexpr std::uint32_t RVA_InstArraySort          = 0x0AEF24; // GM80_InstArraySortByDepth（房间参数在 eax）
+    constexpr std::uint32_t RVA_SortCallInScreenRegion = 0x0BF861; // 唯一调用点，在 ScreenRegion
+    constexpr std::uint32_t RVA_ViewSpeedAdvance       = 0x0AF130; // GM80_ViewSpeedAdvance（遍历前的最后一个调用）
+    constexpr std::uint32_t RVA_FrameViewAdvanceCall   = 0x13E75E; // GM80_RunFrame 里对 GM80_ViewSpeedAdvance 的调用
+    constexpr std::uint32_t RVA_FrameEndFn             = 0x113EC8; // sub_513EC8，帧函数的最后一个调用
+    constexpr std::uint32_t RVA_FrameEndCall           = 0x13E803; // GM80_RunFrame 里对 sub_513EC8 的调用
+    constexpr std::uint32_t RVA_CurRoomPtr             = 0x18FAC4; // dword：当前房间指针变量的地址
 
-// ---- Frame animation-section guard (see FrameSortGuard.cpp) ----
-// GM80_RunFrame's animation section walks the room instance array by index
-// and fires Animation End; the frame's draw driver hangs off that event, and
-// every ScreenRegion entry sorts the same array by depth in place. An
-// instance created earlier in the frame leaves the array unsorted, so the
-// sort permutes it mid-walk and shifted instances are visited twice in one
-// frame (the frame renders twice and one-shot draw gates are consumed).
-constexpr std::uint32_t RVA_InstArraySort          = 0x0AEF24; // GM80_InstArraySortByDepth (room argument in eax)
-constexpr std::uint32_t RVA_SortCallInScreenRegion = 0x0BF861; // its only call site, in ScreenRegion
-constexpr std::uint32_t RVA_ViewSpeedAdvance       = 0x0AF130; // GM80_ViewSpeedAdvance (last call before the walk)
-constexpr std::uint32_t RVA_FrameViewAdvanceCall   = 0x13E75E; // call GM80_ViewSpeedAdvance in GM80_RunFrame
-constexpr std::uint32_t RVA_FrameEndFn             = 0x113EC8; // sub_513EC8, the frame function's last call
-constexpr std::uint32_t RVA_FrameEndCall           = 0x13E803; // call sub_513EC8 in GM80_RunFrame
-constexpr std::uint32_t RVA_CurRoomPtr             = 0x18FAC4; // dword: address of the current-room pointer variable
+    // ---- 精灵资源内部结构（帧区间复制，见 SpriteTools.cpp） ----
+    // runner 的 sprite_duplicate 流程：扩两个并行数组、命名槽位、Delphi 构造精灵对象，
+    // 再由 GM80_SpriteAssign 搬标量与逐帧数据，最后把帧推上纹理页。
+    // 帧区间复制是同一流程，只把整份 Assign 换成区间循环。
+    // 字段布局经 GMAPI 的 GMSPRITE_NEW/GMSPRITESTORAGE 与 GM80_SpriteAssign 反汇编双向核对。
+    constexpr std::uint32_t RVA_SpriteStorage        = 0x18D3D4; // GMSPRITESTORAGE {sprites; names; arraySize}（= GMAPI GM80_ADDRESS_STORAGE_SPRITES）
+    constexpr std::uint32_t RVA_gm_array_grow        = 0x006F20; // (eax=&数组变量, edx=info, ecx=1, 栈=newCount)
+    constexpr std::uint32_t RVA_SpriteNamePrep       = 0x00A8F4; // (eax=下标, edx=&outInt)；outInt 供 NameAssign 的 ecx
+    constexpr std::uint32_t RVA_SpriteNameAssign     = 0x005C44; // (eax=&AnsiString 变量, edx=AnsiString 字面量, ecx=NamePrep 的输出)
+    constexpr std::uint32_t RVA_SpriteReleaseFields  = 0x00A5E08; // (eax=sprite) 释放既有数组；新对象上无操作
+    constexpr std::uint32_t RVA_SpriteObjCreate      = 0x00A5D98; // Delphi 构造：(eax=VMT, dl=1) → eax=新精灵对象
+    constexpr std::uint32_t RVA_SpriteFrameDuplicate = 0x0088108; // (eax=帧 VMT, dl=1, ecx=srcFrame) → eax=新帧
+    constexpr std::uint32_t RVA_SpriteMaskDuplicate  = 0x00899D8; // (eax=掩码 VMT, dl=1, ecx=srcMask) → eax=新掩码
+    constexpr std::uint32_t RVA_SpriteUploadTextures = 0x00A599C; // (eax=sprite) 把所有帧打包进纹理页并填 textureIds
+    constexpr std::uint32_t RVA_LitNewsprite         = 0x00A68F8; // "__newsprite" 字面量（runner 自己的复制名）
+    // 类 VMT 与各数组描述符，调用时再解引用：
+    constexpr std::uint32_t RVA_SpriteClassVMT = 0x00A4A3C;
+    constexpr std::uint32_t RVA_FrameClassVMT  = 0x0087FA0;
+    constexpr std::uint32_t RVA_MaskClassVMT   = 0x00898F0;
+    constexpr std::uint32_t RVA_FrameArrayInfo = 0x00A49C4;
+    constexpr std::uint32_t RVA_MaskArrayInfo  = 0x00A49EC;
+    constexpr std::uint32_t RVA_SpriteArrInfo  = 0x00A6164;
+    constexpr std::uint32_t RVA_NameArrInfo    = 0x00A6188;
 
-inline constexpr unsigned char SIG_InstArraySort[16] = {
-    0x53, 0x56, 0x57, 0x55, 0x8B, 0xC8, 0xB2, 0x01, 0x8B, 0x71, 0x68, 0x83, 0xEE, 0x02, 0x85, 0xF6 };
-inline constexpr unsigned char SIG_SortCallInScreenRegion[5] = { 0xE8, 0xBE, 0xF6, 0xFE, 0xFF };
-inline constexpr unsigned char SIG_FrameViewAdvanceCall[5] = { 0xE8, 0xCD, 0x09, 0xF7, 0xFF };
-inline constexpr unsigned char SIG_FrameEndCall[5] = { 0xE8, 0xC0, 0x56, 0xFD, 0xFF };
+    // 游戏 exe 的运行期基址（未重定位时 0x400000）。
+    std::uint8_t* base();
 
-// ---- Sprite resource internals (frame-range duplication, see SpriteTools.cpp) ----
-// The runner builds its GML sprite_duplicate (INNER_sprite_duplicate) as:
-// grow the storage's two parallel arrays, name the slot, Delphi-construct a
-// sprite object, then GM80_SpriteAssign copies scalars + per-frame data and
-// finally pushes the frames onto texture pages. A frame-range duplicate is
-// the same sequence with a subset loop in place of the full Assign.
-// Field layout cross-validated twice: GMAPI's GMSPRITE_NEW/GMSPRITESTORAGE
-// and the GM80_SpriteAssign disassembly agree offset for offset.
-constexpr std::uint32_t RVA_SpriteStorage        = 0x18D3D4; // GMSPRITESTORAGE {sprites; names; arraySize} (== GMAPI GM80_ADDRESS_STORAGE_SPRITES)
-constexpr std::uint32_t RVA_gm_array_grow        = 0x006F20; // (eax=&arrayVar, edx=info, ecx=1, stack=newCount)
-constexpr std::uint32_t RVA_SpriteNamePrep       = 0x00A8F4; // (eax=index, edx=&outInt); outInt feeds NameAssign's ecx
-constexpr std::uint32_t RVA_SpriteNameAssign     = 0x005C44; // (eax=&AnsiString var, edx=AnsiString literal, ecx=from NamePrep)
-constexpr std::uint32_t RVA_SpriteReleaseFields  = 0x00A5E08; // (eax=sprite) frees existing arrays; no-op on a fresh object
-constexpr std::uint32_t RVA_SpriteObjCreate      = 0x00A5D98; // Delphi ctor: (eax=VMT, dl=1) -> eax=new sprite object
-constexpr std::uint32_t RVA_SpriteFrameDuplicate = 0x0088108; // (eax=frame VMT, dl=1, ecx=srcFrame) -> eax=new frame
-constexpr std::uint32_t RVA_SpriteMaskDuplicate  = 0x00899D8; // (eax=mask VMT, dl=1, ecx=srcMask) -> eax=new mask
-constexpr std::uint32_t RVA_SpriteUploadTextures = 0x00A599C; // (eax=sprite) packs every frame onto texture pages, fills textureIds
-constexpr std::uint32_t RVA_LitNewsprite         = 0x00A68F8; // "__newsprite" AnsiString literal (the runner's own duplicate name)
-// Class VMTs and per-array descriptors, dereferenced/loaded at call time:
-constexpr std::uint32_t RVA_SpriteClassVMT = 0x00A4A3C;
-constexpr std::uint32_t RVA_FrameClassVMT  = 0x0087FA0;
-constexpr std::uint32_t RVA_MaskClassVMT   = 0x00898F0;
-constexpr std::uint32_t RVA_FrameArrayInfo = 0x00A49C4;
-constexpr std::uint32_t RVA_MaskArrayInfo  = 0x00A49EC;
-constexpr std::uint32_t RVA_SpriteArrInfo  = 0x00A6164;
-constexpr std::uint32_t RVA_NameArrInfo    = 0x00A6188;
+    // 从共享 RWX 池分配 thunk 空间（16 字节对齐）；池满返回 nullptr。
+    std::uint8_t* AllocThunk(std::size_t size);
 
-inline constexpr unsigned char SIG_gm_array_grow[6]        = { 0x54, 0x83, 0x04, 0x24, 0x04, 0xE8 };
-inline constexpr unsigned char SIG_SpriteNamePrep[6]       = { 0x56, 0x89, 0xE6, 0x83, 0xEC, 0x10 };
-inline constexpr unsigned char SIG_SpriteNameAssign[6]     = { 0x85, 0xD2, 0x74, 0x61, 0x85, 0xC9 };
-inline constexpr unsigned char SIG_SpriteReleaseFields[6]  = { 0x53, 0x56, 0x57, 0x83, 0xC4, 0xF0 };
-inline constexpr unsigned char SIG_SpriteObjCreate[6]      = { 0x53, 0x56, 0x84, 0xD2, 0x74, 0x08 };
-inline constexpr unsigned char SIG_SpriteFrameDuplicate[6] = { 0x53, 0x56, 0x84, 0xD2, 0x74, 0x08 };
-inline constexpr unsigned char SIG_SpriteMaskDuplicate[8]  = { 0x55, 0x8B, 0xEC, 0x83, 0xC4, 0xF4, 0x53, 0x56 };
-inline constexpr unsigned char SIG_SpriteUploadTextures[8] = { 0x53, 0x56, 0x57, 0x55, 0x8B, 0xD8, 0x8B, 0xC3 };
+    // rel32 是否落在可编码范围内。
+    bool Rel32Fits(std::intptr_t rel);
 
-// Runtime base of the game executable (0x400000 unless relocated).
-std::uint8_t* base();
+    // 诊断日志：写一行带时间戳的文本到 DLL 旁的 fileName；Release 为空操作，
+    // IDE 的 gm_ttt_* 临时目录与只读目录回退 %TEMP%。
+    void LogLine(const char* fileName, const char* msg);
 
-// Inline hook: 5-byte rel32 jmp detour on the target plus a thunk that
-// replays the relocated 9-byte prologue and jumps back to target+9.
-class InlineHook {
-public:
-    // Verifies the expected signature before touching anything; on mismatch
-    // (foreign runner version) it returns false and writes no memory.
-    bool install(std::uint32_t rva, const unsigned char* expectSig, std::size_t sigLen, void* detourFn);
-    void uninstall();
-    bool installed() const { return thunk_ != nullptr; }
+    // 内联钩：目标处写 5 字节 rel32 jmp，另建 thunk 重放搬移后的 9 字节序言再跳回 target+9。
+    class InlineHook
+    {
+    public:
+        bool install(std::uint32_t rva, void* detourFn);
+        void uninstall();
+        bool installed() const
+        {
+            return thunk_ != nullptr;
+        }
 
-    // Address to call to execute the original function (original ABI).
-    void* target() const { return thunk_; }
+        // 按原 ABI 执行原函数时调这个地址。
+        void* target() const
+        {
+            return thunk_;
+        }
 
-private:
-    static constexpr std::size_t kPrologueLen = 9;
+    private:
+        static constexpr std::size_t kPrologueLen = 9;
 
-    std::uint8_t* target_ = nullptr;
-    std::uint8_t* thunk_ = nullptr;
-    unsigned char orig_[kPrologueLen] = {};
-};
+        std::uint8_t* target_ = nullptr;
+        std::uint8_t* thunk_ = nullptr;
+        unsigned char orig_[kPrologueLen] = {};
+    };
 
-// Verifies then applies a small byte patch.
-bool patchBytes(std::uint32_t rva, const unsigned char* expect, const unsigned char* repl, std::size_t len);
+    // 打一个小字节补丁。
+    bool patchBytes(std::uint32_t rva, const unsigned char* repl, std::size_t len);
 
 } // namespace gm80hook

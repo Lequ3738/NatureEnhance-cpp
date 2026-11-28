@@ -98,10 +98,9 @@ expReal ShowErrorMessage(GMReal mode)
 	finish;
 }
 
-// Runner 错误弹窗的总门禁：GM80_ErrorDisplaySink 展示错误文本前检查此开关。
-// 置 0 压制全部错误弹窗，包括 execute_string 对编译失败代码弹的框；
-// error_occurred / error_last 仍向 GML 报告失败，无人值守 eval 依赖这一点。
-// 指针槽自校验失败（异版本 runner）时返回 -1，不写任何内存。
+// runner 错误弹窗总开关：GM80_ErrorDisplaySink 显示错误文本前检查它。
+// 置 0 压制全部错误弹窗，含 execute_string 编译失败框；error_occurred/error_last 仍向 GML 报告。
+// 指针槽自校验失败（异版本 runner）时返回 -1，不写内存。
 namespace {
 
 bool errorMsgSwitchValid()
@@ -132,6 +131,14 @@ expReal ErrorSetEnabled(GMReal enabled)
 HWND GMWindowsHandle = nullptr;
 void* Device = nullptr;
 
+// ImmAssociateContextEx 的 SAL 把 hIMC 标成必填，实际 dwFlags=0 / IACE_DEFAULT 时按文档忽略该参数。
+// 抑制只落这一处，两个调用点共用。
+static void ImeAssociateContext(DWORD flags)
+{
+#pragma warning(suppress: 6387)
+    ImmAssociateContextEx(GMWindowsHandle, nullptr, flags);
+}
+
 expReal GetGMWindowsHandle(GMReal handle)
 {
     GMWindowsHandle = (HWND)(DWORD)handle;
@@ -139,30 +146,25 @@ expReal GetGMWindowsHandle(GMReal handle)
     // 双后端: 判定设备对象是 D3D8 还是 D3D9(读 vtable 属主模块)。
     d3d::ensure_version(Device, (void*)gmapi->GetDirect3DInterface());
 
-    // 游戏默认不接收文字输入: 解除窗口与 IME 的关联, 按键不再进入组字,
-    // 只影响本窗口, 不改系统输入法状态。文字输入场景经 ImeSetEnabled 临时恢复。
-    ImmAssociateContextEx(GMWindowsHandle, nullptr, 0);
+    // 游戏默认不接收文字输入：解除窗口与 IME 的关联，按键不再进入组字。只影响本窗口，不改系统输入法状态。
+    ImeAssociateContext(0);
 
     finish;
 }
 
-// 开关游戏窗口的 IME 关联（ne_init 时默认已解除）。enabled > 0.5 = 恢复系统默认关联，
-// 否则解除关联。恢复走 IACE_DEFAULT 而非缓存旧句柄：ne_init 时窗口可能尚未建立输入上下文，
-// 缓存会拿到空导致无法恢复。只影响本窗口，不改系统输入法状态。
+// 开关游戏窗口的 IME 关联。enabled > 0.5 恢复系统默认关联，否则解除。
+// 恢复走 IACE_DEFAULT 而非缓存旧句柄：ne_init 时窗口可能尚无输入上下文。
 expReal ImeSetEnabled(GMReal enabled)
 {
     if (!GMWindowsHandle)
         fail;
-    ImmAssociateContextEx(GMWindowsHandle, nullptr, (enabled > 0.5) ? IACE_DEFAULT : 0);
+    ImeAssociateContext((enabled > 0.5) ? IACE_DEFAULT : 0);
     finish;
 }
 
-// 把 IME 输入锚点钉到游戏窗口客户区的指定像素位置：组字串原点（COMPOSITIONFORM
-// CFS_POINT）与候选框（CANDIDATEFORM CFS_CANDIDATEPOS）成对指向同一处。
-// 只设候选框时，部分输入法在组字串增长或重新组字后按组字原点重排候选框，
-// 原点未设置即默认 (0,0)，候选框会跳到窗口左上角。
-// 坐标由调用方换算好（GUI 逻辑坐标 → 客户区像素在 GML 侧完成）；
-// IME 关联被解除（默认态）时取不到输入上下文，返回 0。
+// 把 IME 锚点钉到客户区指定像素：组字串原点（CFS_POINT）与候选框（CFS_CANDIDATEPOS）指向同一处。
+// 只设候选框时，部分输入法在重新组字后按未设置的原点 (0,0) 重排候选框。
+// 坐标由调用方换算好；IME 未关联时返回 0。
 expReal ImeSetPosition(GMReal x, GMReal y)
 {
     if (!GMWindowsHandle)
@@ -810,6 +812,126 @@ expReal GetGlobalSecondDimensionSize(GMString var, GMReal index)
         return -1;
 
     return gmvar->GetSecondDimensionSize((ULONG)index);
+}
+
+namespace
+{
+	constexpr unsigned int funcAddress = 0x004A88D4;
+
+	__declspec(naked) int varset(void* varList, int id, int flat, void* valueRV)
+	{
+		__asm
+		{
+			mov  eax, [esp + 4]		// varList
+			mov  edx, [esp + 8]		// name id
+			mov  ecx, [esp + 12]	// flat
+			push[esp + 16]			// value RValue
+			call funcAddress
+			ret
+		}
+	}
+
+	bool VarShapeAlloc(int id, int rows, std::vector<int>& rowLen)
+	{
+		if (rows < 1 || rowLen.size() < 1)
+			return false;
+
+		auto self = gmapi->GetCurrentInstancePtr();
+		if (self == nullptr)
+			return false;
+
+		gm::PGMVARIABLELIST varList = gm::CGlobals::UseNewStructs() ? 
+			self->structNew.variableListPtr : self->structOld.variableListPtr;
+
+		gm::GMVALUE zero{};
+		for (int r = rows - 1; r >= 0; --r)
+		{
+			if (rowLen[r] < 1)
+				continue;	// 空行不写：末格 -1 会算成上一行第 31999 列
+
+			varset(static_cast<void*>(varList), id, r * 32000 + (rowLen[r] - 1), &zero);
+		}
+
+		return true;
+	}
+}
+
+expReal VarCopy(GMString nameDst, GMString nameSrc)
+{
+	using ulong = unsigned long;
+
+	auto dstID = gmapi->GetSymbolID(nameDst);
+	auto srcID = gmapi->GetSymbolID(nameSrc);
+	
+	auto src = gmapi->GetLocalVariablePtr(gm::self, srcID);
+	if (src == nullptr)
+		fail;
+
+	ulong rows = src->GetFirstDimensionSize();
+	bool srcScalar = rows == 0;
+	if (srcScalar)
+		rows = 1;	// 标量按 1×1 走同一循环
+	std::vector<int> rowLen(rows);
+	for (ulong r = 0; r < rows; ++r)
+	{
+		rowLen[r] = src->values != nullptr ? 
+			static_cast<int>(src->GetSecondDimensionSize(r)) : 1;
+	}
+
+	auto dst = gmapi->GetLocalVariablePtr(gm::self, dstID);
+	if (!dst)
+	{
+		VarShapeAlloc(dstID, rows, rowLen);
+		src = gmapi->GetLocalVariablePtr(gm::self, srcID);
+		dst = gmapi->GetLocalVariablePtr(gm::self, dstID);
+	}
+
+	if (!dst)
+		fail;
+
+	if (srcScalar)
+	{
+		if (dst->GetFirstDimensionSize() != 0)
+			fail;	// 标量只对标量
+	}
+	else
+	{
+		if (dst->GetFirstDimensionSize() < rows)
+			fail;
+
+		for (ulong r = 0; r < rows; ++r)
+		{
+			if (dst->GetSecondDimensionSize(r) < static_cast<ulong>(rowLen[r]))
+				fail;
+		}
+	}
+
+	auto copyCell = [](gm::GMVALUE* dstCell, gm::GMVALUE* srcCell) {
+		if (srcCell->type == gm::VT_STRING)
+			dstCell->Set(srcCell->string);
+		else
+			dstCell->Set(srcCell->real);
+	};
+
+	if (srcScalar)
+	{
+		copyCell(dst, src);
+		finish;
+	}
+
+	auto srcValues = src->values;
+	auto dstValues = dst->values;
+	if (srcValues == nullptr || dstValues == nullptr)
+		fail;	// rows>0 必有行表，此判只为静态分析收窄
+
+	copyCell(dst, src);	// [0,0] 恒在基槽；行 0 未分配时行表读不到它
+	for (int r = 0; r < static_cast<int>(rowLen.size()); ++r)
+	{
+		for (int c = (r == 0) ? 1 : 0; c < rowLen[r]; ++c)
+			copyCell(&dstValues[r][c], &srcValues[r][c]);
+	}
+
+	finish;
 }
 
 #pragma endregion

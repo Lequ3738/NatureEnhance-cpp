@@ -1,19 +1,14 @@
 #pragma once
 
-namespace errtrace {
+namespace errtrace
+{
 
-// Installs the GM8.0 error-report enhancement:
-//  - "In script <name>:" gains the call-site line number
-//  - errors raised directly by builtin functions (ds_* etc.) gain the full
-//    script chain and "Error in code at line" block
-// No-op returning false when the runner bytes do not match the expected
-// GM8.0 signatures, so foreign runner versions keep their native behavior.
-bool Install();
+    // 报错增强：脚本失败时给 "In script <名字>:" 补调用点行号；内建函数（ds_* 等）
+    // 直接报错时补完整脚本链与 "Error in code at line" 块。
+    // 签名不符时返回 false 停用，异版本 runner 保持原生行为。
+    bool Install();
 
-// Restores every hooked/patched runner byte. Must run before this DLL's code
-// disappears: the host frees the plugin DLLs mid-shutdown while the runner is
-// still executing GML, and a leftover detour makes the very next call jump
-// into the freed image (observed as the close-time hang).
-void Uninstall();
+    // 还原全部被钩/被补丁的 runner 字节。必须在 DLL 代码消失前执行。
+    void Uninstall();
 
 } // namespace errtrace

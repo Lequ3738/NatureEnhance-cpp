@@ -158,12 +158,10 @@ expReal InstancePlaceList(GMReal x, GMReal y, GMReal id, GMReal fast)
 }
 
 //------------------------------------------------------------------------------
-// GM8.0 Runner 变量反射（偏移经 IDA 三方互证，2026-09-11）：
-//   [0x58F134] = 变量名表：ANSI Delphi 串指针数组（dword 长度前缀在 ptr[-4]）
-//   [0x58F138] = 变量名计数
-//   变量 id = 名字索引 + 100000（与 gm82 inst_meta.c 同款偏置）
-//   变量条目步长 = sizeof(gm::GMVARIABLE) = 40 字节（INNER_variable_global_get/local_get 查找循环同值）
-// 名字缓存懒转换；DLL 生命周期内有效。
+// GM8.0 runner 变量反射：
+//   [0x58F134] 变量名表（Delphi 串指针数组，长度前缀在 ptr[-4]），[0x58F138] 名字计数；
+//   变量 id = 名字索引 + 100000，变量条目步长 sizeof(gm::GMVARIABLE)。
+//   名字懒转换并缓存，DLL 生命周期内有效。
 //------------------------------------------------------------------------------
 
 static void* const GM80_varNameList = (void*)0x0058F134;
