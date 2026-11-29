@@ -934,6 +934,101 @@ expReal VarCopy(GMString nameDst, GMString nameSrc)
 	finish;
 }
 
+namespace
+{
+	constexpr unsigned int setLengthAddress = 0x00406F20;	// GM80_DynArrGrowThunk
+
+	// 数组长度原语（RVA_gm_array_grow）：eax=数组指针槽、edx=元素类型描述符、ecx=维数、
+	// 栈=新长度，调用方清栈。参数走栈、寄存器传参 C++ 表达不了，故用 naked 垫片。
+	__declspec(naked) void setLength(void* slot, void* typeInfo, int count)
+	{
+		__asm
+		{
+			mov  edx, [esp + 8]		// typeInfo
+			mov  eax, [esp + 12]	// count
+			push eax
+			mov  eax, [esp + 8]		// slot（push 后原 [esp+4] 移到 [esp+8]）
+			mov  ecx, 1
+			call setLengthAddress
+			add  esp, 4
+			ret
+		}
+	}
+
+	void* typeInfoValue()
+	{
+		return *reinterpret_cast<void**>(gm80hook::base() + gm80hook::RVA_TypeInfoValue);
+	}
+
+	void* typeInfoRow()
+	{
+		return *reinterpret_cast<void**>(gm80hook::base() + gm80hook::RVA_TypeInfoRow);
+	}
+
+	bool resizeRect(gm::GMVARIABLE* var, int rows, int cols)
+	{
+		if (var == nullptr || rows < 0 || cols < 0)
+			return false;
+
+		setLength(static_cast<void*>(&var->values), typeInfoRow(), rows);
+		for (int r = 0; r < rows; ++r)
+			setLength(static_cast<void*>(&var->values[r]), typeInfoValue(), cols);
+
+		return true;
+	}
+
+	bool resizeRow(gm::GMVARIABLE* var, int row, int cols)
+	{
+		if (var == nullptr || row < 0 || cols < 0)
+			return false;
+		if (row >= static_cast<int>(var->GetFirstDimensionSize()))
+			return false;
+
+		setLength(static_cast<void*>(&var->values[row]), typeInfoValue(), cols);
+		return true;
+	}
+}
+
+expReal ArrayLocalResize(GMString name, GMReal rows, GMReal cols)
+{
+	int varid = gmapi->GetSymbolID(name);
+	auto gmvar = gmapi->GetLocalVariablePtr(gm::self, varid);
+	if (!resizeRect(gmvar, static_cast<int>(rows), static_cast<int>(cols)))
+		fail;
+
+	finish;
+}
+
+expReal ArrayLocalResizeRow(GMString name, GMReal row, GMReal cols)
+{
+	int varid = gmapi->GetSymbolID(name);
+	auto gmvar = gmapi->GetLocalVariablePtr(gm::self, varid);
+	if (!resizeRow(gmvar, static_cast<int>(row), static_cast<int>(cols)))
+		fail;
+
+	finish;
+}
+
+expReal ArrayGlobalResize(GMString name, GMReal rows, GMReal cols)
+{
+	int varid = gmapi->GetSymbolID(name);
+	auto gmvar = gmapi->GetGlobalVariablePtr(varid);
+	if (!resizeRect(gmvar, static_cast<int>(rows), static_cast<int>(cols)))
+		fail;
+
+	finish;
+}
+
+expReal ArrayGlobalResizeRow(GMString name, GMReal row, GMReal cols)
+{
+	int varid = gmapi->GetSymbolID(name);
+	auto gmvar = gmapi->GetGlobalVariablePtr(varid);
+	if (!resizeRow(gmvar, static_cast<int>(row), static_cast<int>(cols)))
+		fail;
+
+	finish;
+}
+
 #pragma endregion
 
 #pragma region Graphic

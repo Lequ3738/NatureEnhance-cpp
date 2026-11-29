@@ -47,6 +47,13 @@ namespace gm80hook
     // 被调方清一个栈参。实例变量表形态：{条目数组 @+4, 数量 @+8}，条目步长 0x28，id 在 +0。
     constexpr std::uint32_t RVA_INNER_VarLocalSet = 0x125E20;
 
+    // ---- 数组长度（见 Main.cpp 的 Array*Resize） ----
+    // 长度原语 = 精灵区那支 RVA_gm_array_grow（Delphi _DynArraySetLength）：新长度小于旧长度时
+    // 先 finalize 被裁掉的元素再 realloc 到小尺寸，扩缩同一条路；新长度为 0 时整块释放。
+    // 元素类型描述符存在数据段的这两个 dword 里，调用时再解引用。
+    constexpr std::uint32_t RVA_TypeInfoValue = 0x0A861C; // dword：GMVALUE 元素描述符（行内元素）
+    constexpr std::uint32_t RVA_TypeInfoRow   = 0x0A8644; // dword：行数组描述符（values 的元素）
+
     // ---- 复用的 runner 字符串字面量 ----
     constexpr std::uint32_t RVA_LitInScript = 0x129300; // "In script "
     constexpr std::uint32_t RVA_LitColon    = 0x129314; // ":"

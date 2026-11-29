@@ -67,6 +67,10 @@ expReal TimerGet();
 expReal DefaultArray(GMString name, GMString expr, GMReal force);
 expString DefaultArrayProbe(GMString expr);
 expReal VarCopy(GMString nameDst, GMString nameSrc);
+expReal ArrayLocalResize(GMString name, GMReal rows, GMReal cols);
+expReal ArrayLocalResizeRow(GMString name, GMReal row, GMReal cols);
+expReal ArrayGlobalResize(GMString name, GMReal rows, GMReal cols);
+expReal ArrayGlobalResizeRow(GMString name, GMReal row, GMReal cols);
 void StringReplaceAll(std::string & str, const std::string& from, const std::string& to);
 
 void instance_set_scale(int id, GMReal xscale, GMReal yscale);
