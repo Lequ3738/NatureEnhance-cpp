@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 std::vector<int> DrawSpritesList;
 
@@ -18,6 +19,9 @@ struct LiveSpriteRef
 	int map;
 };
 static std::vector<LiveSpriteRef> LiveSprites;
+
+// 本次加载中创建的对象实例，等加载收尾时补派房间开始事件（见 DispatchRoomStart）。
+static std::vector<int> PendingRoomStart;
 
 // Live 增量协议（编辑器 delta v2）：编辑器会话 id → 游戏侧句柄/位置
 static std::unordered_map<std::string, int> s_resCache;          // 资源名 → id（同名重复解析是执行字符串的开销大头）
@@ -51,6 +55,27 @@ static void RoomTilesSessionReset()
 	s_instById.clear();
 	s_expectedSeq = 0;
 	s_lastSummary.clear();
+	PendingRoomStart.clear();
+}
+
+// 自定义域实例是在 objGame 的 Other_4 里创建的，而房间开始的 Other_4 派发在进房时
+// 已按当时的实例数取了快照（INNER_action_set_life 0x4B20D8），这批实例收不到本次
+// 房间开始事件。加载收尾时补派一次，让它们和原生实例一样拿到 Other_4。
+// 只在整房加载时调用；增量创建对齐 instance_create 语义，不补派。
+//
+// 必须走代码单元：event_perform 的目标实例来自调用帧的当前实例，
+// 从 DLL 直接调只作用于 GMAPI 的 self 指针，派发不到目标实例。
+static void DispatchRoomStart()
+{
+	if (PendingRoomStart.empty())
+		return;
+
+	std::string code;
+	for (int id : PendingRoomStart)
+		code += "with (" + std::to_string(id) + ") event_perform(ev_other, ev_room_start);\n";
+
+	gm::execute_string(code);
+	PendingRoomStart.clear();
 }
 
 // delta 删除一个精灵表项后，同一列表中更高位置的记录位置前移
@@ -306,17 +331,17 @@ static void LoadRoomTilesParse(GMReal buffer, GMReal tileLayerList, std::string&
 				resExistsList.push_back(true);
 		}
 
-		std::string code;
+		std::vector<std::pair<int, std::string>> iccList;
 
-	num = static_cast<UINT>(gm::buffer_read_uint32(buffer));
-	for (UINT i = 0; i < num; ++i)
-	{
-		++liveId;
-
-		int pos = static_cast<int>(gm::buffer_read_int32(buffer));
-		if (!resExistsList[pos])
+		num = static_cast<UINT>(gm::buffer_read_uint32(buffer));
+		for (UINT i = 0; i < num; ++i)
 		{
-			gm::buffer_jump(buffer, 4 * 4);
+			++liveId;
+
+			int pos = static_cast<int>(gm::buffer_read_int32(buffer));
+			if (!resExistsList[pos])
+			{
+				gm::buffer_jump(buffer, 4 * 4);
 				gm::buffer_read_string(buffer);
 				gm::buffer_read_string(buffer);
 				continue;
@@ -332,13 +357,17 @@ static void LoadRoomTilesParse(GMReal buffer, GMReal tileLayerList, std::string&
 			int id = gm::instance_create(x, y, resList[pos]);
 			instance_set_scale(id, xscale, yscale);
 			LiveInstances.push_back(id);
+			PendingRoomStart.push_back(id);
 			s_instById[liveId] = id;
 
 			if (!icc.empty())
-				code += "with " + std::to_string(id) + " {\n" + icc + "\n}\n";
+				iccList.emplace_back(id, icc);
 		}
 
-		gm::execute_string(code);
+		// ICC 逐条执行：攒成单个代码单元时，任一 ICC 里的 exit 会结束整个单元，
+		// 其后所有实例的 ICC 都不再执行。
+		for (const auto& it : iccList)
+			gm::execute_string("with " + std::to_string(it.first) + " {\n" + it.second + "\n}\n");
 	}
 
 	// 摘要记实际创建数：资源不存在被跳过的条目不计数
@@ -367,6 +396,7 @@ expReal LoadRoomTiles(GMString path, GMReal tileLayerList)
 		if (err != "")
 			throw std::runtime_error(err);
 
+		DispatchRoomStart();
 		finish;
 	}
 	simplecatch("scrLoadRoomTiles()", 0)
@@ -386,6 +416,7 @@ expReal LoadRoomTilesBuffer(GMReal buffer, GMReal tileLayerList)
 		if (err != "")
 			throw std::runtime_error(err);
 
+		DispatchRoomStart();
 		finish;
 	}
 	simplecatch("LoadRoomTilesBuffer()", 0)
@@ -411,7 +442,7 @@ expReal LoadRoomTilesDelta(GMReal buffer, GMReal tileLayerList)
 		s_expectedSeq = seq;
 
 		std::string err = "";
-		std::string gmlCode;
+		std::vector<std::pair<int, std::string>> iccList;
 		UINT opCount = static_cast<UINT>(gm::buffer_read_uint32(buffer));
 
 		// 摘要整批成功后才写入 s_lastSummary；批小逐 op 明细，批大聚合计数
@@ -575,7 +606,7 @@ expReal LoadRoomTilesDelta(GMReal buffer, GMReal tileLayerList)
 				LiveInstances.push_back(iid);
 				s_instById[id] = iid;
 				if (!icc.empty())
-					gmlCode += "with " + std::to_string(iid) + " {\n" + icc + "\n}\n";
+					iccList.emplace_back(iid, icc);
 			}
 			else if (kind == 5) // delObject
 			{
@@ -609,8 +640,10 @@ expReal LoadRoomTilesDelta(GMReal buffer, GMReal tileLayerList)
 			}
 		}
 
-		if (!gmlCode.empty())
-			gm::execute_string(gmlCode);
+		// ICC 逐条执行：攒成单个代码单元时，任一 ICC 里的 exit 会结束整个单元，
+		// 其后所有实例的 ICC 都不再执行。
+		for (const auto& it : iccList)
+			gm::execute_string("with " + std::to_string(it.first) + " {\n" + it.second + "\n}\n");
 
 		if (err != "")
 			throw std::runtime_error(err);

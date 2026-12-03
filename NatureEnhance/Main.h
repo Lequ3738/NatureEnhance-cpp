@@ -74,3 +74,6 @@ expReal ArrayGlobalResizeRow(GMString name, GMReal row, GMReal cols);
 void StringReplaceAll(std::string & str, const std::string& from, const std::string& to);
 
 void instance_set_scale(int id, GMReal xscale, GMReal yscale);
+
+// 致命错误遗书：传入文件路径启用，空串关闭。
+expReal MCPFatalInit(GMString reportPath);

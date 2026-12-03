@@ -1,8 +1,12 @@
 #include "ErrorTraceback.h"
+#include "Main.h"
 #include "RunnerHook.h"
+#include "json.hpp"
 
+#include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #include <windows.h>
 
@@ -500,13 +504,70 @@ namespace errtrace
         return result;
     }
 
+    // ---------------------------------------------------------------- 致命错误遗书
+
+    // 由 MCPFatalInit 设置；非空表示启用，路径即遗书文件。
+    static std::string g_fatalReportPath;
+    static bool g_fatalWritten = false;
+
+    // 致命错误即使关掉弹窗，runner 也会立刻放弃整帧并退出，GML 侧的错误处理可能轮不到，
+    // 所以在这里先把完整错误文本写盘。写入失败一律静默丢弃，不影响原有的错误显示。
+    static void WriteFatalReport(const char* text)
+    {
+        if (g_fatalReportPath.empty() || g_fatalWritten || !text)
+            return;
+
+        try
+        {
+            // runner 的文本是 GBK 字节；转换失败时退回原始字节，dump 的 replace 会兜住非法序列。
+            const char* utf8 = ChangeCoding(text, "GBK", "UTF-8");
+            std::string body(utf8 ? utf8 : text);
+            delete[] const_cast<char*>(utf8);
+
+            nlohmann::ordered_json doc;
+            doc["fatal"] = 1;
+            doc["time"] = std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count();
+            doc["source"] = "engine";
+            doc["text"] = body;
+
+            const std::string payload = doc.dump(-1, ' ', false,
+                nlohmann::ordered_json::error_handler_t::replace);
+
+            FILE* file = std::fopen(g_fatalReportPath.c_str(), "wb");
+            if (!file)
+                return;
+
+            const std::size_t written = std::fwrite(payload.data(), 1, payload.size(), file);
+            std::fclose(file);
+            if (written == payload.size())
+                g_fatalWritten = true;
+        }
+        catch (...)
+        {
+        }
+    }
+
+    // 致命错误遗书的开关：空串关闭，非空则记下路径并重新武装。恒返回 1。
+    expReal MCPFatalInit(GMString reportPath)
+    {
+        try
+        {
+            g_fatalReportPath = reportPath ? reportPath : "";
+            g_fatalWritten = false;
+        }
+        catch (...)
+        {
+        }
+        finish;
+    }
+
     // ---------------------------------------------------------------- 显示出口（头行拼接）
 
     // 所有错误文本的最终出口。内建路径报错待拼时，把调用链离开事件代码处的位置
     // 拼进 "for object X:" 头行。
-    extern "C" const char* __cdecl errtraceSinkPre(const char* text, unsigned fatal)
+    static const char* __cdecl SinkPreRewrite(const char* text)
     {
-        (void)fatal;
         if (!g_pendingEventLoc || !text)
             return text;
         g_pendingEventLoc = false;
@@ -542,6 +603,15 @@ namespace errtrace
         std::memcpy(g_finalText.data + preLen + locLen + 1, after, afterLen + 1);
         g_finalText.len = static_cast<long>(preLen + locLen + 1 + afterLen);
         return g_finalText.data;
+    }
+
+    // 遗书取改写后的文本：写的是最终要显示的那份，不是改写前的原文。
+    extern "C" const char* __cdecl errtraceSinkPre(const char* text, unsigned fatal)
+    {
+        const char* finalText = SinkPreRewrite(text);
+        if (fatal != 0)
+            WriteFatalReport(finalText);
+        return finalText;
     }
 
     __declspec(naked) static void SinkDetour()
