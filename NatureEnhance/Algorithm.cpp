@@ -1,226 +1,193 @@
 #include "Main.h"
+#include <cstdint>
+#include <stdexcept>
+#include <string>
 #include <vector>
-#include <optional>
 #include <unordered_map>
-#include <unordered_set>
 #include <algorithm>
 
-std::vector<int> DSListToVector(GMReal list)
+namespace
 {
-	std::vector<int> result;
-	int listID = (int)list;
 
-	for (int i = 0; i < gm::ds_list_size(listID); ++i)
-	{
-		gm::CGMVariable val = gm::ds_list_find_value(listID, i);
-		result.push_back(static_cast<int>(val));
-	}
+    // 组常量都在 10000 以下，食材 id 从 30001 起
+    constexpr int kGroupIdBound = 10000;
 
-	return result;
-}
+    // 每个可展开组占一位掩码；实际只可能是食材类型常量那么多个
+    constexpr std::size_t kMaxExpandableGroups = 62;
 
-std::unordered_map<int, int> DSMapToCPPMap(GMReal map)
-{
-	std::unordered_map<int, int> result;
-	int mapID = (int)map;
+    std::vector<int> DSListToVector(GMReal list)
+    {
+        int listID = static_cast<int>(list);
+        int size = gm::ds_list_size(listID);
 
-	int key = (int)gm::ds_map_find_first(mapID);
-	int last = (int)gm::ds_map_find_last(mapID);
-	while (!gm::ds_map_empty(mapID))
-	{
-		result[key] = (int)gm::ds_map_find_value(mapID, key);
+        std::vector<int> result;
+        result.reserve(size);
+        for (int i = 0; i < size; ++i)
+            result.push_back(static_cast<int>(gm::ds_list_find_value(listID, i).real()));
 
-		if (key == last)
-			break;
-		key = (int)gm::ds_map_find_next(mapID, key);
-	}
+        return result;
+    }
 
-	return result;
-}
+    std::unordered_map<int, int> DSMapToCPPMap(GMReal map)
+    {
+        int mapID = static_cast<int>(map);
+        int size = gm::ds_map_size(mapID);
 
-std::vector<int> GroupElementList;
+        std::unordered_map<int, int> result;
+        gm::CGMVariable key = gm::ds_map_find_first(mapID);
 
-/// <summary>
-/// 判断某项是否为组
-/// </summary>
-/// <param name="id">项目 ID</param>
-/// <returns>若为组，则返回 true，否则返回 false。</returns>
-bool IsGroup(int id)
-{
-	for (int ele : GroupElementList)
-	{
-		if (ele == id)
-			return true;
-	}
+        for (int i = 0; i < size; ++i)
+        {
+            result[static_cast<int>(key.real())] =
+                static_cast<int>(gm::ds_map_find_value(mapID, key).real());
+            key = gm::ds_map_find_next(mapID, key);
+        }
 
-	return id < 10000;
-}
+        return result;
+    }
 
-/// <summary>
-/// 对结果向量进行拼接，生成字符串 key 以便去重
-/// </summary>
-static std::string join_vec(const std::vector<int>& v, const std::string& sep = "|")
-{
-	std::string out;
-	for (size_t i = 0; i < v.size(); ++i)
-	{
-		if (i) out += sep;
-		out += std::to_string(v[i]);
-	}
-	return out;
-}
+    // 变体排序用的字符串键：十进制串用 | 拼接，与食材 id 的大小序不同
+    std::string JoinItems(const std::vector<int>& items)
+    {
+        std::string out;
+        for (std::size_t i = 0; i < items.size(); ++i)
+        {
+            if (i > 0)
+                out += '|';
+            out += std::to_string(items[i]);
+        }
+
+        return out;
+    }
+
+    struct Variant
+    {
+        std::vector<int> items;
+        int concreteCount = 0;
+        std::string key;
+    };
+
+} // namespace
 
 expReal ExpandIngredientList(GMReal ingreList, GMReal ingreTypeMap)
 {
-	try
-	{
-		GroupElementList.clear();
+    try
+    {
+        std::vector<int> ingredients = DSListToVector(ingreList);
+        std::unordered_map<int, int> typeOf = DSMapToCPPMap(ingreTypeMap);
 
-		auto ingres = DSListToVector(ingreList);
-		auto ingreType = DSMapToCPPMap(ingreTypeMap);
+        std::vector<int> groupIds;
+        std::vector<int> groupOf(ingredients.size());
+        std::vector<char> bare(ingredients.size());
+        std::vector<char> hasConcrete;
+        std::unordered_map<int, int> groupIndex;
 
-		// 将单项映射到组
-		auto ItemToGroup = [&](int id) -> std::optional<int>
-		{
-			if (IsGroup(id))  // 本身即为组
-				return id;
+        // 归组：组常量本身成组，登记过的食材归到类型组，未登记的食材自成一组
+        for (std::size_t i = 0; i < ingredients.size(); ++i)
+        {
+            int item = ingredients[i];
+            int group = item;
 
-			auto it = ingreType.find(id);
-			if (it != ingreType.end())  // 明确映射到组
-				return it->second;
+            if (item >= kGroupIdBound)
+            {
+                auto it = typeOf.find(item);
+                if (it != typeOf.end())
+                    group = it->second;
+            }
 
-			return std::nullopt;  // 未匹配
-		};
+            auto it = groupIndex.find(group);
+            int index;
+            if (it == groupIndex.end())
+            {
+                index = static_cast<int>(groupIds.size());
+                groupIndex[group] = index;
+                groupIds.push_back(group);
+                hasConcrete.push_back(0);
+            }
+            else
+                index = it->second;
 
-		// 统计在输入中出现的组，以及该组是否有元素形式出现
-		std::vector<int> groups_in_input, two_choice_groups;
+            groupOf[i] = index;
+            bare[i] = group == item ? 1 : 0;
+            if (group != item)
+                hasConcrete[index] = 1;
+        }
 
-		{
-			std::unordered_map<int, std::vector<int>> pos_by_group;
-			// 记录每个组中以元素形式出现的项目及其在输入中的位置
-			std::unordered_map<int, std::vector<std::pair<int, int>>> elem_items_by_group;
+        // 只有同时出现过裸组与具体食材的组才有展开选择
+        std::vector<int> expandable;
+        for (std::size_t g = 0; g < groupIds.size(); ++g)
+        {
+            if (hasConcrete[g])
+                expandable.push_back(static_cast<int>(g));
+        }
 
-			for (size_t i = 0; i < ingres.size(); ++i)
-			{
-				// 获取该元素所属组
-				int group;
-				auto group_opt = ItemToGroup(ingres[i]);
-				if (group_opt.has_value())
-					group = group_opt.value();
-				else  // 若该元素不属于任何组，则将其作为组来处理
-				{
-					group = ingres[i];
-					std::unordered_set<int> groups_set(GroupElementList.begin(),
-						GroupElementList.end());
+        std::size_t n = expandable.size();
+        if (n > kMaxExpandableGroups)
+            throw std::runtime_error("ExpandIngredientList 的可展开组过多");
 
-					if (!groups_set.count(group))
-						GroupElementList.push_back(group);
-				}
+        std::vector<char> keep(groupIds.size());
+        std::vector<char> emitted(groupIds.size());
 
-				// 统计在输入中出现的组
-				if (!pos_by_group.count(group))
-					groups_in_input.push_back(group);
+        // 各掩码至少在某个展开组的表示上不同，产出必然互异
+        std::uint64_t masks = std::uint64_t{1} << n;
+        std::vector<Variant> variants;
 
-				pos_by_group[group].push_back(i);
+        for (std::uint64_t mask = 0; mask < masks; ++mask)
+        {
+            std::fill(keep.begin(), keep.end(), 0);
+            for (std::size_t b = 0; b < n; ++b)
+            {
+                if ((mask >> b) & 1)
+                    keep[expandable[b]] = 1;
+            }
+            std::fill(emitted.begin(), emitted.end(), 0);
 
-				// 统计在输入中出现的元素
-				if (ingres[i] != group)
-					elem_items_by_group[group].push_back({ i, ingres[i] });
-			}
+            Variant variant;
+            variant.items.reserve(ingredients.size());
 
-			// 获取有两种展开选择的项目：在输入中，组同时出现了元素
-			for (int g : groups_in_input)
-			{
-				if (!elem_items_by_group[g].empty())
-					two_choice_groups.push_back(g);
-			}
-		}
+            for (std::size_t i = 0; i < ingredients.size(); ++i)
+            {
+                int g = groupOf[i];
+                if (keep[g])
+                {
+                    if (!bare[i])
+                    {
+                        variant.items.push_back(ingredients[i]);
+                        ++variant.concreteCount;
+                    }
+                }
+                else if (!emitted[g])
+                {
+                    variant.items.push_back(groupIds[g]);
+                    emitted[g] = 1;
+                }
+            }
 
-		std::unordered_set<std::string> seen;
-		std::vector<std::vector<int>> all_variants;
+            variant.key = JoinItems(variant.items);
+            variants.push_back(std::move(variant));
+        }
 
-		// 生成所有可能的展开组合
-		int total_masks = 1 << two_choice_groups.size();
-		for (int mask = 0; mask < total_masks; ++mask)
-		{
-			std::unordered_map<int, bool> keep_elements;
-			for (int g : groups_in_input)
-				keep_elements[g] = false; // 默认折叠
-			
-			// 根据掩码，将 有两种展开选择的项目 进行展开选择
-			for (int i = 0; i < (int)two_choice_groups.size(); ++i)
-				keep_elements[two_choice_groups[i]] = ((mask >> i) & 1) != 0;
+        // 具体食材多的优先，其次组合长的，最后按字符串键升序
+        std::sort(variants.begin(), variants.end(),
+            [](const Variant& a, const Variant& b)
+            {
+                if (a.concreteCount != b.concreteCount)
+                    return a.concreteCount > b.concreteCount;
+                if (a.items.size() != b.items.size())
+                    return a.items.size() > b.items.size();
+                return a.key < b.key;
+            });
 
-			std::unordered_map<int, bool> emitted_group_once;
-			std::vector<int> out;
-			out.reserve(ingres.size());
+        int result = gm::ds_list_create();
+        for (const Variant& variant : variants)
+        {
+            int sublist = gm::ds_list_create();
+            for (int item : variant.items)
+                gm::ds_list_add(sublist, item);
+            gm::ds_list_add(result, sublist);
+        }
 
-			for (int i = 0; i < (int)ingres.size(); ++i)
-			{
-				auto group_opt = ItemToGroup(ingres[i]);
-				int group = group_opt.has_value() ? group_opt.value() : ingres[i];
-				
-				bool keepElems = keep_elements[group]; // 没在 map 的组默认 false（折叠）
-				if (!keepElems)
-				{
-					if (!emitted_group_once[group])
-					{
-						out.push_back(group);
-						emitted_group_once[group] = true;
-					}
-				}
-				else
-				{
-					// 保留元素：只有当元素不是裸组时才输出
-					if (ingres[i] != group)
-						out.push_back(ingres[i]);
-				}
-			}
-
-			// 去重，并加入到结果列表中
-			std::string key = join_vec(out);
-			if (!seen.count(key))
-			{
-				seen.insert(key);
-				all_variants.push_back(move(out));
-			}
-		}
-
-		// 排序：按保留元素数量降序 -> 总长度降序 -> 字典序（字符串 key）升序
-		auto countElements = [&](const std::vector<int>& v) -> int
-		{
-			int cnt = 0;
-			for (int s : v)
-			{
-				if (!IsGroup(s))
-					++cnt;
-			}
-			return cnt;
-		};
-
-		sort(all_variants.begin(), all_variants.end(), 
-			[&](const std::vector<int>& a, const std::vector<int>& b)
-			{
-				int ca = countElements(a);
-				int cb = countElements(b);
-				if (ca != cb) return ca > cb;
-				if (a.size() != b.size()) return a.size() > b.size();
-				return join_vec(a) < join_vec(b);
-			});
-
-		// 将结果写回 ds_list
-		int gmResult = gm::ds_list_create();
-		for (auto& variants : all_variants)
-		{
-			int sublist = gm::ds_list_create();
-			for (int v : variants)
-				gm::ds_list_add(sublist, v);
-
-			gm::ds_list_add(gmResult, sublist);
-		}
-
-		GroupElementList.clear();
-		return gmResult;
-	}
-	simplecatch("ExpandIngredientList", gm::noone);
+        return result;
+    }
+    simplecatch("ExpandIngredientList", gm::noone)
 }
