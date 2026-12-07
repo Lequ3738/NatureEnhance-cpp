@@ -4,6 +4,7 @@
 #include "NatureEnhance/DefaultArray.h"
 #include "NatureEnhance/ErrorTraceback.h"
 #include "NatureEnhance/FrameSortGuard.h"
+#include "NatureEnhance/StringFast.h"
 #include "NatureEnhance/VarResolver.h"
 
 gm::CGMAPI* gmapi = nullptr;
@@ -38,6 +39,9 @@ BOOL APIENTRY DllMain( HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReser
 
             // scrDefaultArray 的 C++ 写出层地址解析（仅读校验，无字节改动）
             defaultarray::Install();
+
+            // string() 内建换成跳过区域设置的快路径
+            stringfast::Install();
         }
         break;
 
@@ -48,6 +52,7 @@ BOOL APIENTRY DllMain( HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReser
         case DLL_PROCESS_DETACH:
             // 先还原 runner 的钩子/补丁（安装逆序）：宿主可能在 runner 仍在
             // 执行 GML 时释放本 DLL，残留的 detour 会让之后的调用跳进已释放的映像
+            stringfast::Uninstall();
             defaultarray::Uninstall();
             varres::Uninstall();
             framesort::Uninstall();

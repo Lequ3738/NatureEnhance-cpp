@@ -774,14 +774,64 @@ expReal ReadCBVFile(GMString filename)
 
 #pragma region Array
 
+namespace
+{
+    // 工程常量 undefined = chr(0)：长度 1、首字节 0 的 Delphi 长串，长度前缀在 ptr[-4]，
+    // 与空串 ""（长度 0）可区分。它落在变量标量槽里表示"零长数组"。
+    // 必须看标量槽本身而非 values：标量写不清数组块，两种值可以并存。
+    bool IsUndefinedConst(gm::GMVARIABLE* var)
+    {
+        if (var->type != gm::VT_STRING || var->string == nullptr)
+            return false;
+
+        return *reinterpret_cast<const int*>(var->string - 4) == 1 && var->string[0] == '\0';
+    }
+
+    // 变量自身槽就是 (0,0)，所以已定义的变量形状至少是 1x1；未定义返回 0。
+    // 判据是 values 是否为空，不是长度值是否为 0——真正清空的数组两者都是 0。
+    unsigned long FirstDimOf(gm::GMVARIABLE* var)
+    {
+        if (IsUndefinedConst(var))
+            return 0;
+
+        if (var->values == nullptr)
+            return 1;
+
+        return var->GetFirstDimensionSize();
+    }
+
+    unsigned long SecondDimOf(gm::GMVARIABLE* var, unsigned long index)
+    {
+        if (IsUndefinedConst(var))
+            return 0;
+
+        unsigned long rows = var->GetFirstDimensionSize();
+
+        if (var->values == nullptr)
+            return index == 0 ? 1 : 0;
+
+        if (index >= rows)
+            return 0;
+
+        // 行 0 的 (0,0) 恒在变量自身槽里，行表未分配时该行仍有一个可寻址元素
+        if (index == 0)
+        {
+            unsigned long cols = var->GetSecondDimensionSize(0);
+            return cols == 0 ? 1 : cols;
+        }
+
+        return var->GetSecondDimensionSize(index);
+    }
+}
+
 expReal GetLocalFirstDimensionSize(GMString var)
 {
     int varid = gmapi->GetSymbolID(var);
     auto gmvar = gmapi->GetLocalVariablePtr(gm::self, varid);
     if (gmvar == nullptr)
-        return -1;
+        return 0;
 
-    return gmvar->GetFirstDimensionSize();
+    return FirstDimOf(gmvar);
 }
 
 expReal GetLocalSecondDimensionSize(GMString var, GMReal index)
@@ -789,9 +839,9 @@ expReal GetLocalSecondDimensionSize(GMString var, GMReal index)
     int varid = gmapi->GetSymbolID(var);
     auto gmvar = gmapi->GetLocalVariablePtr(gm::self, varid);
     if (gmvar == nullptr)
-        return -1;
+        return 0;
 
-    return gmvar->GetSecondDimensionSize((ULONG)index);
+    return SecondDimOf(gmvar, (ULONG)index);
 }
 
 expReal GetGlobalFirstDimensionSize(GMString var)
@@ -799,9 +849,9 @@ expReal GetGlobalFirstDimensionSize(GMString var)
     int varid = gmapi->GetSymbolID(var);
     auto gmvar = gmapi->GetGlobalVariablePtr(varid);
     if (gmvar == nullptr)
-        return -1;
+        return 0;
 
-    return gmvar->GetFirstDimensionSize();
+    return FirstDimOf(gmvar);
 }
 
 expReal GetGlobalSecondDimensionSize(GMString var, GMReal index)
@@ -809,9 +859,9 @@ expReal GetGlobalSecondDimensionSize(GMString var, GMReal index)
     int varid = gmapi->GetSymbolID(var);
     auto gmvar = gmapi->GetGlobalVariablePtr(varid);
     if (gmvar == nullptr)
-        return -1;
+        return 0;
 
-    return gmvar->GetSecondDimensionSize((ULONG)index);
+    return SecondDimOf(gmvar, (ULONG)index);
 }
 
 namespace

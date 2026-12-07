@@ -271,6 +271,7 @@
     <ClInclude Include="NatureEnhance\LoadPicture.h" />
     <ClInclude Include="NatureEnhance\Main.h" />
     <ClInclude Include="NatureEnhance\RunnerHook.h" />
+    <ClInclude Include="NatureEnhance\StringFast.h" />
     <ClInclude Include="NatureEnhance\d3d_adapter.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
@@ -310,6 +311,7 @@
     <ClCompile Include="NatureEnhance\RopeCalculate.cpp" />
     <ClCompile Include="NatureEnhance\Regex.cpp" />
     <ClCompile Include="NatureEnhance\String.cpp" />
+    <ClCompile Include="NatureEnhance\StringFast.cpp" />
     <ClCompile Include="NatureEnhance\VarResolver.cpp" />
     <ClCompile Include="NatureEnhance\d3d_adapter8.cpp" />
     <ClCompile Include="NatureEnhance\d3d_adapter9.cpp" />

@@ -656,9 +656,10 @@ void parseNormalRow(Lexer& lx, std::vector<Row>& rows)
                 lx.adv();
                 lx.adv();
                 double end = scanRangeEnd(lx);
-                if (end <= 0)
+                if (end < 0)
                     parseFail(kEmptyRange, 0, false);
-                long long rng = static_cast<long long>(std::floor(end));
+                // 闭区间：0..end 含终点，个数 = end + 1（与注解长度修饰同一口径，2026-12-07）
+                long long rng = static_cast<long long>(std::floor(end)) + 1;
                 for (long long i = 0; i < rng; ++i)
                     emitCell(row, Elem::fromNum(static_cast<double>(i)));
                 seqDone = true;
@@ -734,9 +735,10 @@ void parseNormalRow(Lexer& lx, std::vector<Row>& rows)
             if (atom == 0 && isNum)
             {
                 double end = scanRangeEnd(lx);
-                if (val.num >= end)
+                if (val.num > end)
                     parseFail(kEmptyRange, 0, false);
-                long long rng = static_cast<long long>(std::floor(end - val.num));
+                // 闭区间：start..end 含两端，个数 = floor(end - start) + 1（2026-12-07 改）
+                long long rng = static_cast<long long>(std::floor(end - val.num)) + 1;
                 for (long long i = 0; i < rng; ++i)
                     emitCell(row, Elem::fromNum(val.num + static_cast<double>(i)));
                 seqDone = true;
@@ -866,7 +868,7 @@ constexpr const char* kMsgEn[] = {
     "operator in wrong position",
     "parentheses only support numbers and + - * /",
     "range end must be a number",
-    "empty range: start must be < end",
+    "empty range: start must be <= end",
     "unexpected '.'",
     "expected a number",
     "unknown literal ",
