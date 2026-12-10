@@ -26,16 +26,19 @@ gm::CGMVariable GetResource(std::string res)
 
 void ShowMessage(std::string&& str, std::string&& caption, UINT type)
 {
-	int str_size = MultiByteToWideChar(CP_UTF8, 0, str.c_str(), (int)str.size(), nullptr, 0);
-	int caption_size = MultiByteToWideChar(CP_UTF8, 0, caption.c_str(), (int)caption.size(), nullptr, 0);
+	// 走 runner 自己的错误窗，不用原生 MessageBox：后者是模态阻塞窗，会吊住
+	// MCP 桥与其他自动化通道，且不受 error 开关压制。入参是 UTF-8，而 runner
+	// 的文本是 ANSI(GBK)，直接传会乱码，先转码；转不出来退回原文，宁可乱码也不吞错误。
+	const char* ansi = ChangeCoding(str.c_str(), "UTF-8", "GB2312");
+	std::string text(ansi ? ansi : str);
+	delete[] const_cast<char*>(ansi);
 
-	std::wstring wstr(str_size, L'\0');
-	std::wstring wcaption(caption_size, L'\0');
-
-	MultiByteToWideChar(CP_UTF8, 0, str.c_str(), (int)str.size(), wstr.data(), str_size);
-	MultiByteToWideChar(CP_UTF8, 0, caption.c_str(), (int)caption.size(), wcaption.data(), caption_size);
-
-	MessageBox(GMWindowsHandle, wstr.c_str(), wcaption.c_str(), type);
+	gm::GMVALUE args[2];
+	args[0].Set(text.c_str());
+	args[1].Set(0.0);
+	gm::GMVALUE result;
+	gm::core::RunnerCallFunction(gm::CGMAPI::GMAPIGMFunctionTable(gm::id_show_error), args, 2,
+		&result);
 }
 
 std::wstring ToWstring(GMString str)

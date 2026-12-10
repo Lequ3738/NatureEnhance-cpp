@@ -35,10 +35,8 @@ expString StringChangeCoding(GMString str, GMString in, GMString out)
 	{
 		if (show_error)
 		{
-			std::wstring errorMsg = L"函数 StringChangeCoding 出现编码转换错误：\n"
-				L"请检查输入编码和输出编码是否正确。";
-			MessageBox(GMWindowsHandle, errorMsg.c_str(), L"NatureEnhance Error",
-				MB_OK | MB_ICONERROR);
+			ShowMessage("函数 StringChangeCoding 出现编码转换错误：\n"
+				"请检查输入编码和输出编码是否正确。", "NatureEnhance Error", MB_OK | MB_ICONERROR);
 		}
 		return "";
 	}
@@ -54,10 +52,9 @@ expString StringChangeCoding(GMString str, GMString in, GMString out)
 	{ \
 		if (show_error) \
 		{ \
-			std::string what(ex.what());\
-			std::wstring err = L"在执行函数 " + std::wstring(funcname) + L" 时抛出异常。" + \
-				L"输入不合法的 UTF-8 字符串。" + std::wstring(what.begin(), what.end()); \
-			MessageBox(GMWindowsHandle, err.c_str(), L"NatureEnhance Error", MB_OK | MB_ICONERROR); \
+			std::string what(ex.what()); \
+			ShowMessage("在执行函数 " funcname " 时抛出异常。" \
+				"输入不合法的 UTF-8 字符串。" + what, "NatureEnhance Error", MB_OK | MB_ICONERROR); \
 		} \
 		return returns; \
 	} 
@@ -69,7 +66,7 @@ expReal StringLength(GMString str)
 		std::string string(str);
 		return utf8::distance(string.begin(), string.end());
 	}
-	utf8catch(L"StringLength", 0);
+	utf8catch("StringLength", 0);
 }
 
 expReal StringPos(GMString substr, GMString str)
@@ -91,7 +88,7 @@ expReal StringPos(GMString substr, GMString str)
 	{
 		return utf8::distance(start_it, target_it) + 1;
 	}
-	utf8catch(L"StringPos", 0);
+	utf8catch("StringPos", 0);
 }
 
 expString StringCopy(GMString str, GMReal index, GMReal count)
@@ -113,7 +110,7 @@ expString StringCopy(GMString str, GMReal index, GMReal count)
 	{
 		return "";
 	}
-	utf8catch(L"StringCopy", "");
+	utf8catch("StringCopy", "");
 
 	auto fin_it = start_it;
 	try
@@ -124,7 +121,7 @@ expString StringCopy(GMString str, GMReal index, GMReal count)
 	{
 		fin_it = end_it;  // 长度超出范围，截取到字符串末尾
 	}
-	utf8catch(L"StringCopy", "");
+	utf8catch("StringCopy", "");
 
 	GMReturnString = std::string(start_it, fin_it);
 	return GMReturnString.c_str();
@@ -153,7 +150,7 @@ expString StringCharAt(GMString str, GMReal index)
 	{
 		return "";
 	}
-	utf8catch(L"StringCharAt", "");
+	utf8catch("StringCharAt", "");
 }
 
 expString StringDelete(GMString str, GMReal index, GMReal count)
@@ -175,7 +172,7 @@ expString StringDelete(GMString str, GMReal index, GMReal count)
 	{
 		return str;
 	}
-	utf8catch(L"StringDelete", "");
+	utf8catch("StringDelete", "");
 
 	auto fin_it = start_it;
 	try
@@ -186,7 +183,7 @@ expString StringDelete(GMString str, GMReal index, GMReal count)
 	{
 		fin_it = end_it;  // 长度超出范围，截取到字符串末尾
 	}
-	utf8catch(L"StringDelete", "");
+	utf8catch("StringDelete", "");
 
 	std::string result;
 	result.reserve(string.size());
@@ -220,7 +217,7 @@ expString StringInsert(GMString substr, GMString str, GMReal index)
 	{
 		return string_to_cstr(string + substring);
 	}
-	utf8catch(L"StringInsert", "");
+	utf8catch("StringInsert", "");
 
 	std::string result;
 	result.reserve(string.size() + substring.size());
@@ -326,7 +323,7 @@ expReal StringToken(GMString text, GMString sep, GMReal dontRemoveEmpty)
 			return StringTokenResult.size();
 		}
 	}
-	utf8catch(L"StringToken", -1);
+	utf8catch("StringToken", -1);
 
 	std::string stringSep(sep);
 	size_t pos = 0, found = 0;
@@ -420,7 +417,7 @@ expReal string_last_pos(GMString substr, GMString str)
 	{
 		return utf8::distance(string.begin(), string.begin() + byte_pos) + 1;
 	}
-	utf8catch(L"string_last_pos", 0);
+	utf8catch("string_last_pos", 0);
 }
 
 expReal string_last_pos_ext(GMString substr, GMString str, GMReal start_pos)
@@ -443,7 +440,7 @@ expReal string_last_pos_ext(GMString substr, GMString str, GMReal start_pos)
 	{
 		prefix_end = end_it;  // 超过字符串长度，钳制到末尾
 	}
-	utf8catch(L"string_last_pos_ext", 0);
+	utf8catch("string_last_pos_ext", 0);
 
 	std::string prefix(begin_it, prefix_end);
 	size_t byte_pos = prefix.rfind(substring);
@@ -454,7 +451,7 @@ expReal string_last_pos_ext(GMString substr, GMString str, GMReal start_pos)
 	{
 		return utf8::distance(prefix.begin(), prefix.begin() + byte_pos) + 1;
 	}
-	utf8catch(L"string_last_pos_ext", 0);
+	utf8catch("string_last_pos_ext", 0);
 }
 
 expReal string_starts_with(GMString str, GMString substr)
