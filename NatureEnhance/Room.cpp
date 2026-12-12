@@ -45,6 +45,19 @@ static int GetResourceCached(const std::string& name)
 	return id;
 }
 
+// 精灵存在性判定：图集图像 id 不在 runner 原生 sprite 表里，gm::sprite_exists 只认原生表，
+// 直接用它会把图集 sprite 误判为不存在。GML 侧 sprite_exists 是双域覆盖（atlas_sprite_exists），
+// 故图集 id 交给 execute_string 走 GML 语义。每房每资源名只判一次（名字已缓存），不在热路径。
+static bool SpriteExistsDual(int id)
+{
+	if (id >= 0 && id < 100000)
+		return gm::sprite_exists(id) != 0;
+
+	gm::CGMVariable result = gm::execute_string("return sprite_exists(" +
+		std::to_string(id) + ")");
+	return (double)result != 0;
+}
+
 static void RoomTilesSessionReset()
 {
 	LiveTiles.clear();
@@ -250,7 +263,7 @@ static void LoadRoomTilesParse(GMReal buffer, GMReal tileLayerList, std::string&
 		int spr = static_cast<int>(GetResourceCached(name));
 		resList.push_back(spr);
 
-		if (!gm::sprite_exists(spr))
+		if (!SpriteExistsDual(spr))
 		{
 			err += "在 scrLoadRoomTiles() 中，Sprite (" + name + ") 不存在。\n";
 			resExistsList.push_back(false);
@@ -524,7 +537,7 @@ expReal LoadRoomTilesDelta(GMReal buffer, GMReal tileLayerList)
 					detail += " +spr " + reso + " (" + std::to_string(x) + "," + std::to_string(y) + ") L" + std::to_string(listPos);
 
 				int spr = GetResourceCached(reso);
-				if (!gm::sprite_exists(spr))
+				if (!SpriteExistsDual(spr))
 				{
 					err += "delta addSprite 精灵 (" + reso + ") 不存在。\n";
 					continue;
