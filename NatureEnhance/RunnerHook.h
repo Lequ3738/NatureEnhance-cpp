@@ -111,6 +111,7 @@ namespace gm80hook
     constexpr std::uint32_t RVA_MessagePump            = 0x070E84; // GM80_MessagePump
     constexpr std::uint32_t RVA_StatusPtr              = 0x18F604; // dword：游戏状态指针的地址
     constexpr std::uint32_t RVA_MessagePumpObjPtr      = 0x18F944; // dword：消息泵对象的指针槽地址
+    constexpr std::uint32_t RVA_Synchronization        = 0x18D3A0; // byte：D3D_PresentFrame 读的垂直同步开关（非 0 则 Present 前调 INNER_screen_wait_vsync）
 
     // ---- 精灵资源内部结构（帧区间复制，见 SpriteTools.cpp） ----
     // runner 的 sprite_duplicate 流程：扩两个并行数组、命名槽位、Delphi 构造精灵对象，
