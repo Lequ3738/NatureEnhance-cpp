@@ -4,6 +4,7 @@
 #include "NatureEnhance/DefaultArray.h"
 #include "NatureEnhance/ErrorTraceback.h"
 #include "NatureEnhance/FrameSortGuard.h"
+#include "NatureEnhance/FramePacer.h"
 #include "NatureEnhance/StringFast.h"
 #include "NatureEnhance/VarResolver.h"
 
@@ -34,6 +35,9 @@ BOOL APIENTRY DllMain( HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReser
             // GM8.0 动画段排序守卫（同上）
             framesort::Install();
 
+            // GM8.0 固定 60Hz 逻辑调度（签名不符或未绑定时透传）
+            pacer::Install();
+
             // GM8.0 variable_* 名字解析缓存（同上）
             varres::Install();
 
@@ -55,6 +59,7 @@ BOOL APIENTRY DllMain( HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReser
             stringfast::Uninstall();
             defaultarray::Uninstall();
             varres::Uninstall();
+            pacer::Uninstall();
             framesort::Uninstall();
             errtrace::Uninstall();
             gm::CGMAPI::Destroy();

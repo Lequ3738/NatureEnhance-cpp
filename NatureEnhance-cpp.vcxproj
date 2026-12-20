@@ -266,6 +266,7 @@
     <ClInclude Include="NatureEnhance\DataStruct.h" />
     <ClInclude Include="NatureEnhance\DefaultArray.h" />
     <ClInclude Include="NatureEnhance\ErrorTraceback.h" />
+    <ClInclude Include="NatureEnhance\FramePacer.h" />
     <ClInclude Include="NatureEnhance\GameMakerMath.h" />
     <ClInclude Include="NatureEnhance\Instance.h" />
     <ClInclude Include="NatureEnhance\LoadPicture.h" />
@@ -298,6 +299,7 @@
     <ClCompile Include="NatureEnhance\DataStruct.cpp" />
     <ClCompile Include="NatureEnhance\DefaultArray.cpp" />
     <ClCompile Include="NatureEnhance\ErrorTraceback.cpp" />
+    <ClCompile Include="NatureEnhance\FramePacer.cpp" />
     <ClCompile Include="NatureEnhance\FrameSortGuard.cpp" />
     <ClCompile Include="NatureEnhance\GameMakerMath.cpp" />
     <ClCompile Include="NatureEnhance\GMJson.cpp" />

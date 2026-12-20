@@ -102,6 +102,16 @@ namespace gm80hook
     constexpr std::uint32_t RVA_FrameEndCall           = 0x13E803; // GM80_RunFrame 里对 sub_513EC8 的调用
     constexpr std::uint32_t RVA_CurRoomPtr             = 0x18FAC4; // dword：当前房间指针变量的地址
 
+    // ---- 固定 60Hz 逻辑调度（见 FramePacer.cpp） ----
+    constexpr std::uint32_t RVA_MainLoopRunFrameCall   = 0x13E8B8; // 实际 exe MainLoop 里对 GM80_RunFrame 的唯一调用点
+    constexpr std::uint32_t RVA_RunFrame               = 0x13E53C; // GM80_RunFrame
+    constexpr std::uint32_t RVA_RunFrameResume         = 0x13E8BD; // 原调用点的下一条指令
+    constexpr std::uint32_t RVA_MicrosecondsNow        = 0x09A5C0; // GM80_MicrosecondsNow
+    constexpr std::uint32_t RVA_action_sleep           = 0x09A64C; // INNER_action_sleep
+    constexpr std::uint32_t RVA_MessagePump            = 0x070E84; // GM80_MessagePump
+    constexpr std::uint32_t RVA_StatusPtr              = 0x18F604; // dword：游戏状态指针的地址
+    constexpr std::uint32_t RVA_MessagePumpObjPtr      = 0x18F944; // dword：消息泵对象的指针槽地址
+
     // ---- 精灵资源内部结构（帧区间复制，见 SpriteTools.cpp） ----
     // runner 的 sprite_duplicate 流程：扩两个并行数组、命名槽位、Delphi 构造精灵对象，
     // 再由 GM80_SpriteAssign 搬标量与逐帧数据，最后把帧推上纹理页。
