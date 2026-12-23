@@ -42,7 +42,12 @@ namespace varres
 
     extern "C" int __cdecl varres_resolve(const char* name)
     {
+        // 空 AnsiString 是空指针，取不到前缀长度；空名交回原解析器，避免解引用非法地址
+        if (!name)
+            return varres_call_original(name);
         const std::uint32_t len = *reinterpret_cast<const std::uint32_t*>(name - 4);
+        if (len == 0)
+            return varres_call_original(name);
 
         const xxh::hash64_t hash = xxh::xxhash<64>(name, len, kHashSeed);
         const auto it = g_cache.find(hash);
