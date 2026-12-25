@@ -89,6 +89,21 @@ namespace d3d
         void release(void* com)
         { if (com) ((IUnknown*)com)->Release(); }
 
+        HRESULT set_texture(DWORD stage, void* tex)
+        { return dev()->SetTexture(stage, (IDirect3DBaseTexture9*)tex); }
+
+        HRESULT set_texture_stage_state(DWORD stage, DWORD type, DWORD value)
+        { return dev()->SetTextureStageState(stage, (D3DTEXTURESTAGESTATETYPE)type, value); }
+
+        HRESULT set_sampler_state(DWORD sampler, DWORD type, DWORD value)
+        { return dev()->SetSamplerState(sampler, (D3DSAMPLERSTATETYPE)type, value); }
+
+        HRESULT set_fvf(DWORD fvf)
+        { return dev()->SetFVF(fvf); }
+
+        HRESULT draw_primitive_up(DWORD type, DWORD count, const void* data, DWORD stride)
+        { return dev()->DrawPrimitiveUP((D3DPRIMITIVETYPE)type, count, data, stride); }
+
         // ---- 错误文本(D3D9 精简表: 覆盖 NatureEnhance 实际会遇到的错误码) ----
         // 不引入 DX SDK 的 dxerr.cpp(3967 行, 依赖 d3d10/11 等头), 用 switch 表即可。
         std::string error_text(HRESULT hr)

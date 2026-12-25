@@ -137,6 +137,40 @@ namespace gm80hook
     constexpr std::uint32_t RVA_SpriteArrInfo  = 0x00A6164;
     constexpr std::uint32_t RVA_NameArrInfo    = 0x00A6188;
 
+    // ---- 房间图块绘制合批（见 DrawBatch.cpp） ----
+    // GM80_RoomDraw 的图块、粒子、实例与循环尾切换点；图块在 INNER_draw_background_part 内
+    // 经 sub_4A3D84 调 DrawImage，连续图块可在该调用点截获攒批，切换点先冲刷保序。
+    constexpr std::uint32_t RVA_DrawBatch_TileCall          = 0x0BF48D; // call INNER_draw_background_part
+    constexpr std::uint32_t RVA_DrawBatch_ParticleDepthCall = 0x0BF1BB; // 粒子绘制前 call INNER_d3d_set_depth
+    constexpr std::uint32_t RVA_DrawBatch_InstanceDepthCall = 0x0BF4C7; // 实例绘制前 call INNER_d3d_set_depth
+    constexpr std::uint32_t RVA_DrawBatch_LoopEndDepthCall  = 0x0BF5EF; // 循环后 call INNER_d3d_set_depth
+    constexpr std::uint32_t RVA_InnerDrawBackgroundPart     = 0x00A7804;
+    constexpr std::uint32_t RVA_InnerD3dSetDepth            = 0x009E774;
+    constexpr std::uint32_t RVA_DrawImage                   = 0x00A360C;
+    constexpr std::uint32_t RVA_DrawImageCall               = 0x00A3EFF; // sub_4A3D84 内 call DrawImage
+    constexpr std::uint32_t RVA_DrawImageFvfSetSite         = 0x00A372A; // GMDirectX9 改写的 FVF 设置调用点
+    constexpr std::uint32_t RVA_RoomDrawResumeAfterTile     = 0x0BF492; // 图块调用之后的下一条指令
+    constexpr std::uint32_t RVA_CurrentObjectDepthPtr       = 0x018F904; // dword：指向当前深度的 double
+
+    // ---- RValue 槽操作快路径（见 FastSlot.cpp） ----
+    // GM8 每次 GML 调用都会用通用表驱动助手初始化、拷贝、清理 16 个 24B RValue 实参槽。
+    // 下列调用点的类型固定是 RValue，可换成专用实现；类型描述符或槽数不符时回退原函数。
+    constexpr std::uint32_t RVA_SlotInit            = 0x006448; // sub_406448：初始化 RValue 数组
+    constexpr std::uint32_t RVA_SlotCopyRValue      = 0x00674C; // GM80_StructCopyByTable：表驱动结构拷贝
+    constexpr std::uint32_t RVA_SlotFinalizeOne     = 0x0064E8; // sub_4064E8：清理单个 RValue
+    constexpr std::uint32_t RVA_SlotFinalizeMany    = 0x006534; // sub_406534：清理 RValue 数组
+    constexpr std::uint32_t RVA_RValueTypePtr       = 0x1436F0; // dword：指向 RValue 类型描述符
+    constexpr std::uint32_t RVA_StrSlotSet          = 0x005988; // GM80_LStrArrSlotSet：eax=槽地址、edx=新串
+    constexpr std::uint32_t RVA_CallOp_InitSlots        = 0x127015; // call sub_406448
+    constexpr std::uint32_t RVA_CallOp_CopyResult       = 0x1271F4; // call GM80_StructCopyByTable
+    constexpr std::uint32_t RVA_CallOp_FinalizeResult   = 0x127212; // call sub_4064E8
+    constexpr std::uint32_t RVA_CallOp_FinalizeSlots    = 0x127228; // call sub_406534
+    constexpr std::uint32_t RVA_ScriptWrap_InitSlots    = 0x129133; // call sub_406448
+    constexpr std::uint32_t RVA_ScriptWrap_CopyBackup   = 0x1291A2; // call GM80_StructCopyByTable
+    constexpr std::uint32_t RVA_ScriptWrap_CopyArgs     = 0x1291CC; // call GM80_StructCopyByTable
+    constexpr std::uint32_t RVA_ScriptWrap_CopyRestore  = 0x1292A1; // call GM80_StructCopyByTable
+    constexpr std::uint32_t RVA_ScriptWrap_FinalizeSlots = 0x1292D8; // call sub_406534
+
     // 游戏 exe 的运行期基址（未重定位时 0x400000）。
     std::uint8_t* base();
 

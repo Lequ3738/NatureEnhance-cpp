@@ -55,6 +55,11 @@ namespace d3d
         HRESULT load_surface_from_surface(void*, void*);
         void    release(void*);
         std::string error_text(HRESULT);
+        HRESULT set_texture(DWORD, void*);
+        HRESULT set_texture_stage_state(DWORD, DWORD, DWORD);
+        HRESULT set_sampler_state(DWORD, DWORD, DWORD);
+        HRESULT set_fvf(DWORD);
+        HRESULT draw_primitive_up(DWORD, DWORD, const void*, DWORD);
     }
     namespace impl9
     {
@@ -70,6 +75,11 @@ namespace d3d
         HRESULT load_surface_from_surface(void*, void*);
         void    release(void*);
         std::string error_text(HRESULT);
+        HRESULT set_texture(DWORD, void*);
+        HRESULT set_texture_stage_state(DWORD, DWORD, DWORD);
+        HRESULT set_sampler_state(DWORD, DWORD, DWORD);
+        HRESULT set_fvf(DWORD);
+        HRESULT draw_primitive_up(DWORD, DWORD, const void*, DWORD);
     }
 
     // ---- 公共 API(运行时按后端分发, 每处一行) ----
@@ -99,4 +109,16 @@ namespace d3d
     // 错误码 → 可读文本(D3D8 用 DXGetErrorDescription8A, D3D9 用内置错误表)。
     inline std::string error_text(HRESULT hr)
     { return version() == V9 ? impl9::error_text(hr) : impl8::error_text(hr); }
+
+    // ---- 绘制提交接口(DrawBatch 等合批模块用) ----
+    inline HRESULT set_texture(DWORD stage, void* tex)
+    { return version() == V9 ? impl9::set_texture(stage, tex) : impl8::set_texture(stage, tex); }
+    inline HRESULT set_texture_stage_state(DWORD stage, DWORD type, DWORD value)
+    { return version() == V9 ? impl9::set_texture_stage_state(stage, type, value) : impl8::set_texture_stage_state(stage, type, value); }
+    inline HRESULT set_sampler_state(DWORD sampler, DWORD type, DWORD value)
+    { return version() == V9 ? impl9::set_sampler_state(sampler, type, value) : impl8::set_sampler_state(sampler, type, value); }
+    inline HRESULT set_fvf(DWORD fvf)
+    { return version() == V9 ? impl9::set_fvf(fvf) : impl8::set_fvf(fvf); }
+    inline HRESULT draw_primitive_up(DWORD type, DWORD count, const void* data, DWORD stride)
+    { return version() == V9 ? impl9::draw_primitive_up(type, count, data, stride) : impl8::draw_primitive_up(type, count, data, stride); }
 }

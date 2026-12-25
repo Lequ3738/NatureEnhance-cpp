@@ -60,6 +60,21 @@ namespace d3d
         void release(void* com)
         { if (com) ((IUnknown*)com)->Release(); }
 
+        HRESULT set_texture(DWORD stage, void* tex)
+        { return dev()->SetTexture(stage, (IDirect3DBaseTexture8*)tex); }
+
+        HRESULT set_texture_stage_state(DWORD stage, DWORD type, DWORD value)
+        { return dev()->SetTextureStageState(stage, (D3DTEXTURESTAGESTATETYPE)type, value); }
+
+        HRESULT set_sampler_state(DWORD, DWORD, DWORD)
+        { return E_NOTIMPL; }
+
+        HRESULT set_fvf(DWORD fvf)
+        { return dev()->SetVertexShader(fvf); }
+
+        HRESULT draw_primitive_up(DWORD type, DWORD count, const void* data, DWORD stride)
+        { return dev()->DrawPrimitiveUP((D3DPRIMITIVETYPE)type, count, data, stride); }
+
         // ---- 错误文本(D3D8 全表来自 DXGetErrorDescription8A) ----
         std::string error_text(HRESULT hr)
         {

@@ -2,7 +2,9 @@
 #include "pch.h"
 #include "Gmapi.h"
 #include "NatureEnhance/DefaultArray.h"
+#include "NatureEnhance/DrawBatch.h"
 #include "NatureEnhance/ErrorTraceback.h"
+#include "NatureEnhance/FastSlot.h"
 #include "NatureEnhance/FrameSortGuard.h"
 #include "NatureEnhance/FramePacer.h"
 #include "NatureEnhance/StringFast.h"
@@ -35,6 +37,12 @@ BOOL APIENTRY DllMain( HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReser
             // GM8.0 动画段排序守卫（同上）
             framesort::Install();
 
+            // GM8.0 房间图块绘制合批（签名不符时透传）
+            drawbatch::Install();
+
+            // GM8.0 RValue 槽操作快路径（签名不符时回退原函数）
+            fastslot::Install();
+
             // GM8.0 固定 60Hz 逻辑调度（签名不符或未绑定时透传）
             pacer::Install();
 
@@ -60,6 +68,8 @@ BOOL APIENTRY DllMain( HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReser
             defaultarray::Uninstall();
             varres::Uninstall();
             pacer::Uninstall();
+            fastslot::Uninstall();
+            drawbatch::Uninstall();
             framesort::Uninstall();
             errtrace::Uninstall();
             gm::CGMAPI::Destroy();

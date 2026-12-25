@@ -265,7 +265,9 @@
     <ClInclude Include="Librarys\utf8\unchecked.h" />
     <ClInclude Include="NatureEnhance\DataStruct.h" />
     <ClInclude Include="NatureEnhance\DefaultArray.h" />
+    <ClInclude Include="NatureEnhance\DrawBatch.h" />
     <ClInclude Include="NatureEnhance\ErrorTraceback.h" />
+    <ClInclude Include="NatureEnhance\FastSlot.h" />
     <ClInclude Include="NatureEnhance\FramePacer.h" />
     <ClInclude Include="NatureEnhance\GameMakerMath.h" />
     <ClInclude Include="NatureEnhance\Instance.h" />
@@ -298,7 +300,9 @@
     <ClCompile Include="NatureEnhance\Camera.cpp" />
     <ClCompile Include="NatureEnhance\DataStruct.cpp" />
     <ClCompile Include="NatureEnhance\DefaultArray.cpp" />
+    <ClCompile Include="NatureEnhance\DrawBatch.cpp" />
     <ClCompile Include="NatureEnhance\ErrorTraceback.cpp" />
+    <ClCompile Include="NatureEnhance\FastSlot.cpp" />
     <ClCompile Include="NatureEnhance\FramePacer.cpp" />
     <ClCompile Include="NatureEnhance\FrameSortGuard.cpp" />
     <ClCompile Include="NatureEnhance\GameMakerMath.cpp" />
