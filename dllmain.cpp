@@ -1,6 +1,7 @@
 ﻿// dllmain.cpp : 定义 DLL 应用程序的入口点。
 #include "pch.h"
 #include "Gmapi.h"
+#include "NatureEnhance/ArgCount.h"
 #include "NatureEnhance/DefaultArray.h"
 #include "NatureEnhance/DrawBatch.h"
 #include "NatureEnhance/ErrorTraceback.h"
@@ -43,6 +44,9 @@ BOOL APIENTRY DllMain( HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReser
             // GM8.0 RValue 槽操作快路径（签名不符时回退原函数）
             fastslot::Install();
 
+            // GM8.0 脚本实参个数记录（签名不符时停用）
+            argcount::Install();
+
             // GM8.0 固定 60Hz 逻辑调度（签名不符或未绑定时透传）
             pacer::Install();
 
@@ -68,6 +72,7 @@ BOOL APIENTRY DllMain( HMODULE hModule, DWORD ul_reason_for_call, LPVOID lpReser
             defaultarray::Uninstall();
             varres::Uninstall();
             pacer::Uninstall();
+            argcount::Uninstall();
             fastslot::Uninstall();
             drawbatch::Uninstall();
             framesort::Uninstall();

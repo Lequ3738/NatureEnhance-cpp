@@ -263,6 +263,7 @@
     <ClInclude Include="Librarys\utf8\cpp17.h" />
     <ClInclude Include="Librarys\utf8\cpp20.h" />
     <ClInclude Include="Librarys\utf8\unchecked.h" />
+    <ClInclude Include="NatureEnhance\ArgCount.h" />
     <ClInclude Include="NatureEnhance\DataStruct.h" />
     <ClInclude Include="NatureEnhance\DefaultArray.h" />
     <ClInclude Include="NatureEnhance\DrawBatch.h" />
@@ -295,6 +296,7 @@
     <ClCompile Include="GMAPI\GmapiSounds.cpp" />
     <ClCompile Include="Librarys\buffer.cpp" />
     <ClCompile Include="Librarys\lodepng.cpp" />
+    <ClCompile Include="NatureEnhance\ArgCount.cpp" />
     <ClCompile Include="NatureEnhance\Algorithm.cpp" />
     <ClCompile Include="NatureEnhance\Base64.cpp" />
     <ClCompile Include="NatureEnhance\Camera.cpp" />

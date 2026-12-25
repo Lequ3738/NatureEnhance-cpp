@@ -114,6 +114,9 @@
     <ClInclude Include="NatureEnhance\FastSlot.h">
       <Filter>头文件</Filter>
     </ClInclude>
+    <ClInclude Include="NatureEnhance\ArgCount.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
     <ClInclude Include="Direct3D_8\activecf.h">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -591,6 +594,9 @@
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="NatureEnhance\FastSlot.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="NatureEnhance\ArgCount.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="NatureEnhance\Video.cpp">

@@ -14,9 +14,12 @@ namespace gm80hook
     constexpr std::uint32_t RVA_ShowError      = 0x13F44C; // ShowError（eax=消息串、dl=fatal），普通 ret
     constexpr std::uint32_t RVA_ErrorDisplaySink = 0x13F2AC; // GM80_ErrorDisplaySink（eax=文本串、dl=fatal），全部错误文本的最终显示出口
 
-    // ScriptCallWrapper（0x1290FC）刻意不挂钩：在它上面加 trampoline 会让游戏卡死（原因不明）。
-    // 错误路径所需信息由上面的分派钩提供，这里只打 2 字节抑制补丁（RVA_SuppressJnz）。
+    // ScriptCallWrapper（0x1290FC）入口 prologue 9 字节、结尾 ret 0x10：入口钩子必须尾跳 thunk，
+    // 不能在 detour 里 call 原函数（ret 0x10 会弹掉调用方的 16 字节实参）。
+    // 错误路径所需信息由上面的分派钩提供，这里另有 2 字节抑制补丁（RVA_SuppressJnz）；
+    // ArgCount 模块在入口挂钩记录活动脚本调用的 argc。
     constexpr std::uint32_t RVA_ScriptCallWrap = 0x1290FC;
+    constexpr std::uint32_t RVA_ScriptCallWrapRet = 0x1292F2; // ret 0x10
 
     // ---- 变量名解析器（见 VarResolver.cpp） ----
     // variable_local_*/variable_global_* 共用的名字解析器：eax=名字串 → eax=id，普通 ret。
