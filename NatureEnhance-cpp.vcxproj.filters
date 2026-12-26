@@ -72,10 +72,10 @@
     <ClInclude Include="GMAPI\GmapiSounds.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="NatureEnhance\Main.h">
+    <ClInclude Include="NatureEnhance\Core\Main.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="NatureEnhance\GameMakerMath.h">
+    <ClInclude Include="NatureEnhance\Util\GameMakerMath.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Librarys\json.hpp">
@@ -87,34 +87,28 @@
     <ClInclude Include="Librarys\buffer.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="NatureEnhance\DataStruct.h">
+    <ClInclude Include="NatureEnhance\Util\DataStruct.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="NatureEnhance\ErrorTraceback.h">
+    <ClInclude Include="NatureEnhance\Runner\ErrorTraceback.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="NatureEnhance\FramePacer.h">
+    <ClInclude Include="NatureEnhance\Runner\FramePacer.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="NatureEnhance\FrameSortGuard.h">
+    <ClInclude Include="NatureEnhance\Core\RunnerHook.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="NatureEnhance\RunnerHook.h">
+    <ClInclude Include="NatureEnhance\Util\DefaultArray.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="NatureEnhance\VarResolver.h">
+    <ClInclude Include="NatureEnhance\Render\DrawBatch.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="NatureEnhance\DefaultArray.h">
+    <ClInclude Include="NatureEnhance\Runner\FastSlot.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="NatureEnhance\DrawBatch.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="NatureEnhance\FastSlot.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
-    <ClInclude Include="NatureEnhance\ArgCount.h">
+    <ClInclude Include="NatureEnhance\Runner\ArgCount.h">
       <Filter>头文件</Filter>
     </ClInclude>
     <ClInclude Include="Direct3D_8\activecf.h">
@@ -468,9 +462,6 @@
     <ClInclude Include="Direct3D_8\xprtdefs.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="Librarys\MaizeMusic.h">
-      <Filter>头文件</Filter>
-    </ClInclude>
     <ClInclude Include="Librarys\lodepng.h">
       <Filter>头文件</Filter>
     </ClInclude>
@@ -501,10 +492,76 @@
     <ClInclude Include="Librarys\xxhash.hpp">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="NatureEnhance\LoadPicture.h">
+    <ClInclude Include="NatureEnhance\Util\LoadPicture.h">
       <Filter>头文件</Filter>
     </ClInclude>
-    <ClInclude Include="NatureEnhance\Instance.h">
+    <ClInclude Include="NatureEnhance\Util\Instance.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3d9.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3d9caps.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3d9types.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3dx9.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3dx9anim.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3dx9core.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3dx9effect.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3dx9math.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3dx9mesh.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3dx9shader.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3dx9shape.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3dx9tex.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Direct3D_9\d3dx9xof.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Librarys\srell.hpp">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Librarys\srell_ucfdata2.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="Librarys\srell_updata3.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="NatureEnhance\Text\StringFast.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="NatureEnhance\Render\d3d_adapter.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="NatureEnhance\Runner\FrameSortGuard.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="NatureEnhance\Runner\VarResolver.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="NatureEnhance\Bridge\GraphicModule.h">
+      <Filter>头文件</Filter>
+    </ClInclude>
+    <ClInclude Include="NatureEnhance\Room\SpriteLayer.h">
       <Filter>头文件</Filter>
     </ClInclude>
   </ItemGroup>
@@ -554,85 +611,100 @@
     <ClCompile Include="GMAPI\GmapiSounds.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\Main.cpp">
+    <ClCompile Include="NatureEnhance\Core\Main.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\GMJson.cpp">
+    <ClCompile Include="NatureEnhance\Text\GMJson.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\GameMakerMath.cpp">
+    <ClCompile Include="NatureEnhance\Util\GameMakerMath.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="Librarys\buffer.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\DataStruct.cpp">
+    <ClCompile Include="NatureEnhance\Util\DataStruct.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\ErrorTraceback.cpp">
+    <ClCompile Include="NatureEnhance\Runner\ErrorTraceback.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\FramePacer.cpp">
+    <ClCompile Include="NatureEnhance\Runner\FramePacer.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\FrameSortGuard.cpp">
+    <ClCompile Include="NatureEnhance\Runner\FrameSortGuard.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\RunnerHook.cpp">
+    <ClCompile Include="NatureEnhance\Core\RunnerHook.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\String.cpp">
+    <ClCompile Include="NatureEnhance\Text\String.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\VarResolver.cpp">
+    <ClCompile Include="NatureEnhance\Runner\VarResolver.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\DefaultArray.cpp">
+    <ClCompile Include="NatureEnhance\Util\DefaultArray.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\DrawBatch.cpp">
+    <ClCompile Include="NatureEnhance\Render\DrawBatch.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\FastSlot.cpp">
+    <ClCompile Include="NatureEnhance\Runner\FastSlot.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\ArgCount.cpp">
-      <Filter>源文件</Filter>
-    </ClCompile>
-    <ClCompile Include="NatureEnhance\Video.cpp">
-      <Filter>源文件</Filter>
-    </ClCompile>
-    <ClCompile Include="Librarys\MaizeMusic.cpp">
+    <ClCompile Include="NatureEnhance\Runner\ArgCount.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="Librarys\lodepng.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\Camera.cpp">
+    <ClCompile Include="NatureEnhance\Util\Camera.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\RopeCalculate.cpp">
+    <ClCompile Include="NatureEnhance\Util\RopeCalculate.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\GMBuffer.cpp">
+    <ClCompile Include="NatureEnhance\Text\GMBuffer.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\LoadPicture.cpp">
+    <ClCompile Include="NatureEnhance\Util\LoadPicture.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\Algorithm.cpp">
+    <ClCompile Include="NatureEnhance\Util\Algorithm.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\Base64.cpp">
+    <ClCompile Include="NatureEnhance\Text\Base64.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
     <ClCompile Include="NatureEnhance\Room.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\Instance.cpp">
+    <ClCompile Include="NatureEnhance\Util\Instance.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
-    <ClCompile Include="NatureEnhance\SpriteTools.cpp">
+    <ClCompile Include="NatureEnhance\Util\SpriteTools.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="NatureEnhance\Text\Regex.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="NatureEnhance\Text\StringFast.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="NatureEnhance\Render\d3d_adapter8.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="NatureEnhance\Render\d3d_adapter9.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="NatureEnhance\Render\d3d_version.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="NatureEnhance\Bridge\GraphicModule.cpp">
+      <Filter>源文件</Filter>
+    </ClCompile>
+    <ClCompile Include="NatureEnhance\Room\SpriteLayer.cpp">
       <Filter>源文件</Filter>
     </ClCompile>
   </ItemGroup>

@@ -1,15 +1,15 @@
 ﻿// dllmain.cpp : 定义 DLL 应用程序的入口点。
 #include "pch.h"
 #include "Gmapi.h"
-#include "NatureEnhance/ArgCount.h"
-#include "NatureEnhance/DefaultArray.h"
-#include "NatureEnhance/DrawBatch.h"
-#include "NatureEnhance/ErrorTraceback.h"
-#include "NatureEnhance/FastSlot.h"
-#include "NatureEnhance/FrameSortGuard.h"
-#include "NatureEnhance/FramePacer.h"
-#include "NatureEnhance/StringFast.h"
-#include "NatureEnhance/VarResolver.h"
+#include "NatureEnhance/Runner/ArgCount.h"
+#include "NatureEnhance/Util/DefaultArray.h"
+#include "NatureEnhance/Render/DrawBatch.h"
+#include "NatureEnhance/Runner/ErrorTraceback.h"
+#include "NatureEnhance/Runner/FastSlot.h"
+#include "NatureEnhance/Runner/FrameSortGuard.h"
+#include "NatureEnhance/Runner/FramePacer.h"
+#include "NatureEnhance/Text/StringFast.h"
+#include "NatureEnhance/Runner/VarResolver.h"
 
 gm::CGMAPI* gmapi = nullptr;
 

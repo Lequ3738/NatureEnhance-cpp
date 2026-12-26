@@ -1,12 +1,12 @@
 #include "Main.h"
 #include "buffer.h"
+#include "Bridge/GraphicModule.h"
+#include "Room/SpriteLayer.h"
 #include <vector>
 #include <filesystem>
 #include <string>
 #include <unordered_map>
 #include <utility>
-
-std::vector<int> DrawSpritesList;
 
 // 同房间热重载会话追踪：记录本房间内由 .bin 生成的内容，重载时先清除再重建。
 // 正常切房只丢弃记录，不碰内容，防止操作已销毁的列表。
@@ -14,9 +14,8 @@ static std::vector<int> LiveTiles;
 static std::vector<int> LiveInstances;
 struct LiveSpriteRef
 {
-	int list;
-	int pos;
-	int map;
+	int layer;
+	int recIndex;
 };
 static std::vector<LiveSpriteRef> LiveSprites;
 
@@ -26,7 +25,7 @@ static std::vector<int> PendingRoomStart;
 // Live 增量协议（编辑器 delta v2）：编辑器会话 id → 游戏侧句柄/位置
 static std::unordered_map<std::string, int> s_resCache;          // 资源名 → id（同名重复解析是执行字符串的开销大头）
 static std::unordered_map<int, int> s_tileById;                  // id → tile 句柄
-static std::unordered_map<int, LiveSpriteRef> s_sprRefById;      // id → 绘制列表引用
+static std::unordered_map<int, LiveSpriteRef> s_sprRefById;      // id → sprite 层引用
 static std::unordered_map<int, int> s_instById;                  // id → 实例 id
 static unsigned int s_expectedSeq = 0;                           // 下一 delta 的序号（全量后清 0）
 
@@ -46,20 +45,17 @@ static int GetResourceCached(const std::string& name)
 }
 
 // 精灵存在性判定：图集图像 id 不在 runner 原生 sprite 表里，gm::sprite_exists 只认原生表，
-// 直接用它会把图集 sprite 误判为不存在。GML 侧 sprite_exists 是双域覆盖（atlas_sprite_exists），
-// 故图集 id 交给 execute_string 走 GML 语义。每房每资源名只判一次（名字已缓存），不在热路径。
+// 直接用它会把图集 sprite 误判为不存在；图形的双域判定由图形模块桥提供。
 static bool SpriteExistsDual(int id)
 {
-	if (id >= 0 && id < 100000)
-		return gm::sprite_exists(id) != 0;
-
-	gm::CGMVariable result = gm::execute_string("return sprite_exists(" +
-		std::to_string(id) + ")");
-	return (double)result != 0;
+	if (!GraphicBridge::Ready())
+		throw std::runtime_error("图形模块桥未就绪，无法检测 Sprite 是否存在。");
+	return GraphicBridge::SpriteExists(id);
 }
 
 static void RoomTilesSessionReset()
 {
+	SpriteLayers::ClearAll();
 	LiveTiles.clear();
 	LiveInstances.clear();
 	LiveSprites.clear();
@@ -75,31 +71,38 @@ static void RoomTilesSessionReset()
 // 已按当时的实例数取了快照（INNER_action_set_life 0x4B20D8），这批实例收不到本次
 // 房间开始事件。加载收尾时补派一次，让它们和原生实例一样拿到 Other_4。
 // 只在整房加载时调用；增量创建对齐 instance_create 语义，不补派。
-//
-// 必须走代码单元：event_perform 的目标实例来自调用帧的当前实例，
-// 从 DLL 直接调只作用于 GMAPI 的 self 指针，派发不到目标实例。
+// 直调 event_perform：目标实例取自 eax（self），经 GMAPI 实例槽切换后派发，
+// other 保持调用方原 self，与 with (id) 语义一致；前序事件销毁的实例跳过。
 static void DispatchRoomStart()
 {
 	if (PendingRoomStart.empty())
 		return;
 
-	std::string code;
+	gm::PGMINSTANCE oldSelf = gmapi->GetCurrentInstancePtr();
+	gm::PGMINSTANCE oldOther = gmapi->GetOtherInstancePtr();
 	for (int id : PendingRoomStart)
-		code += "with (" + std::to_string(id) + ") event_perform(ev_other, ev_room_start);\n";
-
-	gm::execute_string(code);
+	{
+		gm::PGMINSTANCE target = gmapi->GetInstancePtr(id);
+		if (!target || target->destroyed)
+			continue;
+		gmapi->SetCurrentInstance(target);
+		gmapi->SetOtherInstance(oldSelf);
+		gm::event_perform(gm::ev_other, gm::ev_room_start);
+	}
+	gmapi->SetCurrentInstance(oldSelf);
+	gmapi->SetOtherInstance(oldOther);
 	PendingRoomStart.clear();
 }
 
-// delta 删除一个精灵表项后，同一列表中更高位置的记录位置前移
-static void AdjustSpritePositionsAfterDelete(int list, int pos)
+// delta 删除一条 sprite 记录后，同一层中更高位置的记录索引前移
+static void AdjustSpritePositionsAfterDelete(int layer, int recIndex)
 {
 	for (LiveSpriteRef& r : LiveSprites)
-		if (r.list == list && r.pos > pos)
-			r.pos -= 1;
+		if (r.layer == layer && r.recIndex > recIndex)
+			r.recIndex -= 1;
 	for (auto& kv : s_sprRefById)
-		if (kv.second.list == list && kv.second.pos > pos)
-			kv.second.pos -= 1;
+		if (kv.second.layer == layer && kv.second.recIndex > recIndex)
+			kv.second.recIndex -= 1;
 }
 
 // 静默销毁：只置 runner 的实例 destroyed 标记（GMINSTANCE+0x108），等于 instance_destroy 去掉事件。
@@ -118,20 +121,6 @@ static void LiveRoomCleanup()
 		if (gm::tile_exists(tile))
 			gm::tile_delete(tile);
 
-	// 从后往前按记录位置移除；位置内容对不上时跳过，防误删外部条目
-	for (int i = (int)LiveSprites.size() - 1; i >= 0; --i)
-	{
-		int list = LiveSprites[i].list;
-		int pos = LiveSprites[i].pos;
-		int map = LiveSprites[i].map;
-		if (pos < 0 || pos >= gm::ds_list_size(list))
-			continue;
-		if ((int)gm::ds_list_find_value(list, pos) != map)
-			continue;
-		gm::ds_list_delete(list, pos);
-		gm::ds_map_destroy(map);
-	}
-
 	if (!LiveInstances.empty())
 	{
 		for (int id : LiveInstances)
@@ -139,18 +128,6 @@ static void LiveRoomCleanup()
 	}
 
 	RoomTilesSessionReset();
-}
-
-expReal ClearDrawSpritesList()
-{
-	DrawSpritesList.clear();
-	finish;
-}
-
-expReal PushDrawSpritesList(GMReal list)
-{
-	DrawSpritesList.push_back(static_cast<int>(list));
-	finish;
 }
 
 expReal RoomtilesLiveReset()
@@ -161,6 +138,8 @@ expReal RoomtilesLiveReset()
 
 static void LoadRoomTilesParse(GMReal buffer, GMReal tileLayerList, std::string& err)
 {
+	SpriteLayers::ClearAll();
+
 	UINT version = (UINT)gm::buffer_read_uint8(buffer);
 
 	UINT num;
@@ -287,34 +266,35 @@ static void LoadRoomTilesParse(GMReal buffer, GMReal tileLayerList, std::string&
 			continue;
 		}
 
-		int map = gm::ds_map_create();
-		gm::ds_map_add(map, "sprite", resList[pos]);
-		gm::ds_map_add(map, "scrollX", gm::buffer_read_float32(buffer));
-		gm::ds_map_add(map, "scrollY", gm::buffer_read_float32(buffer));
-		gm::ds_map_add(map, "curIndex", gm::buffer_read_int32(buffer));
-		gm::ds_map_add(map, "x", gm::buffer_read_int32(buffer));
-		gm::ds_map_add(map, "y", gm::buffer_read_int32(buffer));
-		gm::ds_map_add(map, "xscale", gm::buffer_read_float32(buffer));
-		gm::ds_map_add(map, "yscale", gm::buffer_read_float32(buffer));
-		gm::ds_map_add(map, "alpha", gm::buffer_read_uint8(buffer) / 255);
-		gm::ds_map_add(map, "speed", gm::buffer_read_float32(buffer));
-
+		SpriteRec rec;
+		rec.sprite = resList[pos];
+		rec.scrollX = gm::buffer_read_float32(buffer);
+		rec.scrollY = gm::buffer_read_float32(buffer);
+		rec.curIndex = gm::buffer_read_int32(buffer);
+		rec.x = gm::buffer_read_int32(buffer);
+		rec.y = gm::buffer_read_int32(buffer);
+		rec.xscale = gm::buffer_read_float32(buffer);
+		rec.yscale = gm::buffer_read_float32(buffer);
+		rec.alpha = gm::buffer_read_uint8(buffer) / 255;
+		rec.speed = gm::buffer_read_float32(buffer);
+		rec.blend = 0;
 		if (version >= 1)
-			gm::ds_map_add(map, "blend", gm::buffer_read_uint32(buffer));
+			rec.blend = (int)gm::buffer_read_uint32(buffer);
 
-		if (gm::ds_map_find_value(map, "speed") != 0)
-			gm::ds_map_replace(map, "curIndex", 0);
+		if (rec.speed != 0)
+			rec.curIndex = 0;
 
 		size_t listPos = static_cast<size_t>(gm::buffer_read_uint8(buffer));
-		if (listPos >= DrawSpritesList.size())
+		if (listPos >= (size_t)SpriteLayers::LayerCount)
 		{
 			err += "在 scrLoadRoomTiles() 中，层 " + std::to_string(listPos) + " 不存在。\n";
 			continue;
 		}
 
-		gm::ds_list_add(DrawSpritesList[listPos], map);
-		LiveSpriteRef ref = { DrawSpritesList[listPos],
-			gm::ds_list_size(DrawSpritesList[listPos]) - 1, map };
+		SpriteLayers::FillGeometry(rec);
+		std::vector<SpriteRec>& layerVec = SpriteLayers::g_layers[listPos];
+		layerVec.push_back(rec);
+		LiveSpriteRef ref = { (int)listPos, (int)layerVec.size() - 1 };
 		LiveSprites.push_back(ref);
 		s_sprRefById[liveId] = ref;
 	}
@@ -542,30 +522,31 @@ expReal LoadRoomTilesDelta(GMReal buffer, GMReal tileLayerList)
 					err += "delta addSprite 精灵 (" + reso + ") 不存在。\n";
 					continue;
 				}
-				if (listPos >= DrawSpritesList.size())
+				if (listPos >= (size_t)SpriteLayers::LayerCount)
 				{
 					err += "delta addSprite 层 " + std::to_string(listPos) + " 不存在。\n";
 					continue;
 				}
 
-				int map = gm::ds_map_create();
-				gm::ds_map_add(map, "sprite", spr);
-				gm::ds_map_add(map, "scrollX", scrollX);
-				gm::ds_map_add(map, "scrollY", scrollY);
-				gm::ds_map_add(map, "curIndex", curIndex);
-				gm::ds_map_add(map, "x", x);
-				gm::ds_map_add(map, "y", y);
-				gm::ds_map_add(map, "xscale", xscale);
-				gm::ds_map_add(map, "yscale", yscale);
-				gm::ds_map_add(map, "alpha", alpha);
-				gm::ds_map_add(map, "speed", speed);
-				gm::ds_map_add(map, "blend", blend);
+				SpriteRec rec;
+				rec.sprite = spr;
+				rec.scrollX = scrollX;
+				rec.scrollY = scrollY;
+				rec.curIndex = curIndex;
+				rec.x = x;
+				rec.y = y;
+				rec.xscale = xscale;
+				rec.yscale = yscale;
+				rec.alpha = alpha;
+				rec.speed = speed;
+				rec.blend = blend;
 				if (speed != 0)
-					gm::ds_map_replace(map, "curIndex", 0);
+					rec.curIndex = 0;
 
-				gm::ds_list_add(DrawSpritesList[listPos], map);
-				LiveSpriteRef ref = { DrawSpritesList[listPos],
-					gm::ds_list_size(DrawSpritesList[listPos]) - 1, map };
+				SpriteLayers::FillGeometry(rec);
+				std::vector<SpriteRec>& layerVec = SpriteLayers::g_layers[listPos];
+				layerVec.push_back(rec);
+				LiveSpriteRef ref = { (int)listPos, (int)layerVec.size() - 1 };
 				LiveSprites.push_back(ref);
 				s_sprRefById[id] = ref;
 			}
@@ -579,17 +560,17 @@ expReal LoadRoomTilesDelta(GMReal buffer, GMReal tileLayerList)
 				auto it = s_sprRefById.find(id);
 				if (it != s_sprRefById.end())
 				{
-					int list = it->second.list;
-					int pos = it->second.pos;
-					int map = it->second.map;
-					if (pos >= 0 && pos < gm::ds_list_size(list)
-						&& (int)gm::ds_list_find_value(list, pos) == map)
+					int layer = it->second.layer;
+					int recIndex = it->second.recIndex;
+					if (layer >= 0 && layer < SpriteLayers::LayerCount)
 					{
-						gm::ds_list_delete(list, pos);
-						gm::ds_map_destroy(map);
-						AdjustSpritePositionsAfterDelete(list, pos);
+						std::vector<SpriteRec>& layerVec = SpriteLayers::g_layers[layer];
+						if (recIndex >= 0 && recIndex < (int)layerVec.size())
+						{
+							layerVec.erase(layerVec.begin() + recIndex);
+							AdjustSpritePositionsAfterDelete(layer, recIndex);
+						}
 					}
-					// 位置对不上：条目已漂移，放弃定向删除（保留下来的 map 交由下次全量清理）
 					s_sprRefById.erase(it);
 				}
 			}

@@ -12,7 +12,7 @@
 //      (多 HANDLE* pSharedHandle), 传 nullptr 即"不共享"的经典行为。
 #include <cstdio>
 #include "d3d_adapter.h"
-#include "../Direct3D_9/d3dx9.h"
+#include "../../Direct3D_9/d3dx9.h"
 
 namespace d3d
 {

@@ -44,10 +44,10 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
-    <IncludePath>Librarys;NatureEnhance;GMAPI;$(IncludePath);Direct3D_8;Direct3D_9</IncludePath>
+    <IncludePath>Librarys;NatureEnhance;NatureEnhance\Core;NatureEnhance\Runner;NatureEnhance\Render;NatureEnhance\Text;NatureEnhance\Util;GMAPI;$(IncludePath);Direct3D_8;Direct3D_9</IncludePath>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
-    <IncludePath>Librarys;NatureEnhance;GMAPI;$(IncludePath);Direct3D_8;Direct3D_9</IncludePath>
+    <IncludePath>Librarys;NatureEnhance;NatureEnhance\Core;NatureEnhance\Runner;NatureEnhance\Render;NatureEnhance\Text;NatureEnhance\Util;GMAPI;$(IncludePath);Direct3D_8;Direct3D_9</IncludePath>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
@@ -263,20 +263,24 @@
     <ClInclude Include="Librarys\utf8\cpp17.h" />
     <ClInclude Include="Librarys\utf8\cpp20.h" />
     <ClInclude Include="Librarys\utf8\unchecked.h" />
-    <ClInclude Include="NatureEnhance\ArgCount.h" />
-    <ClInclude Include="NatureEnhance\DataStruct.h" />
-    <ClInclude Include="NatureEnhance\DefaultArray.h" />
-    <ClInclude Include="NatureEnhance\DrawBatch.h" />
-    <ClInclude Include="NatureEnhance\ErrorTraceback.h" />
-    <ClInclude Include="NatureEnhance\FastSlot.h" />
-    <ClInclude Include="NatureEnhance\FramePacer.h" />
-    <ClInclude Include="NatureEnhance\GameMakerMath.h" />
-    <ClInclude Include="NatureEnhance\Instance.h" />
-    <ClInclude Include="NatureEnhance\LoadPicture.h" />
-    <ClInclude Include="NatureEnhance\Main.h" />
-    <ClInclude Include="NatureEnhance\RunnerHook.h" />
-    <ClInclude Include="NatureEnhance\StringFast.h" />
-    <ClInclude Include="NatureEnhance\d3d_adapter.h" />
+    <ClInclude Include="NatureEnhance\Runner\ArgCount.h" />
+    <ClInclude Include="NatureEnhance\Util\DataStruct.h" />
+    <ClInclude Include="NatureEnhance\Util\DefaultArray.h" />
+    <ClInclude Include="NatureEnhance\Render\DrawBatch.h" />
+    <ClInclude Include="NatureEnhance\Runner\ErrorTraceback.h" />
+    <ClInclude Include="NatureEnhance\Runner\FastSlot.h" />
+    <ClInclude Include="NatureEnhance\Runner\FramePacer.h" />
+    <ClInclude Include="NatureEnhance\Runner\FrameSortGuard.h" />
+    <ClInclude Include="NatureEnhance\Util\GameMakerMath.h" />
+    <ClInclude Include="NatureEnhance\Util\Instance.h" />
+    <ClInclude Include="NatureEnhance\Util\LoadPicture.h" />
+    <ClInclude Include="NatureEnhance\Core\Main.h" />
+    <ClInclude Include="NatureEnhance\Core\RunnerHook.h" />
+    <ClInclude Include="NatureEnhance\Bridge\GraphicModule.h" />
+    <ClInclude Include="NatureEnhance\Room\SpriteLayer.h" />
+    <ClInclude Include="NatureEnhance\Text\StringFast.h" />
+    <ClInclude Include="NatureEnhance\Render\d3d_adapter.h" />
+    <ClInclude Include="NatureEnhance\Runner\VarResolver.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
@@ -296,34 +300,36 @@
     <ClCompile Include="GMAPI\GmapiSounds.cpp" />
     <ClCompile Include="Librarys\buffer.cpp" />
     <ClCompile Include="Librarys\lodepng.cpp" />
-    <ClCompile Include="NatureEnhance\ArgCount.cpp" />
-    <ClCompile Include="NatureEnhance\Algorithm.cpp" />
-    <ClCompile Include="NatureEnhance\Base64.cpp" />
-    <ClCompile Include="NatureEnhance\Camera.cpp" />
-    <ClCompile Include="NatureEnhance\DataStruct.cpp" />
-    <ClCompile Include="NatureEnhance\DefaultArray.cpp" />
-    <ClCompile Include="NatureEnhance\DrawBatch.cpp" />
-    <ClCompile Include="NatureEnhance\ErrorTraceback.cpp" />
-    <ClCompile Include="NatureEnhance\FastSlot.cpp" />
-    <ClCompile Include="NatureEnhance\FramePacer.cpp" />
-    <ClCompile Include="NatureEnhance\FrameSortGuard.cpp" />
-    <ClCompile Include="NatureEnhance\GameMakerMath.cpp" />
-    <ClCompile Include="NatureEnhance\GMJson.cpp" />
-    <ClCompile Include="NatureEnhance\Instance.cpp" />
-    <ClCompile Include="NatureEnhance\LoadPicture.cpp" />
-    <ClCompile Include="NatureEnhance\Main.cpp" />
-    <ClCompile Include="NatureEnhance\RunnerHook.cpp" />
-    <ClCompile Include="NatureEnhance\SpriteTools.cpp" />
-    <ClCompile Include="NatureEnhance\GMBuffer.cpp" />
+    <ClCompile Include="NatureEnhance\Runner\ArgCount.cpp" />
+    <ClCompile Include="NatureEnhance\Util\Algorithm.cpp" />
+    <ClCompile Include="NatureEnhance\Text\Base64.cpp" />
+    <ClCompile Include="NatureEnhance\Util\Camera.cpp" />
+    <ClCompile Include="NatureEnhance\Util\DataStruct.cpp" />
+    <ClCompile Include="NatureEnhance\Util\DefaultArray.cpp" />
+    <ClCompile Include="NatureEnhance\Render\DrawBatch.cpp" />
+    <ClCompile Include="NatureEnhance\Runner\ErrorTraceback.cpp" />
+    <ClCompile Include="NatureEnhance\Runner\FastSlot.cpp" />
+    <ClCompile Include="NatureEnhance\Runner\FramePacer.cpp" />
+    <ClCompile Include="NatureEnhance\Runner\FrameSortGuard.cpp" />
+    <ClCompile Include="NatureEnhance\Util\GameMakerMath.cpp" />
+    <ClCompile Include="NatureEnhance\Text\GMJson.cpp" />
+    <ClCompile Include="NatureEnhance\Util\Instance.cpp" />
+    <ClCompile Include="NatureEnhance\Util\LoadPicture.cpp" />
+    <ClCompile Include="NatureEnhance\Core\Main.cpp" />
+    <ClCompile Include="NatureEnhance\Core\RunnerHook.cpp" />
+    <ClCompile Include="NatureEnhance\Util\SpriteTools.cpp" />
+    <ClCompile Include="NatureEnhance\Text\GMBuffer.cpp" />
     <ClCompile Include="NatureEnhance\Room.cpp" />
-    <ClCompile Include="NatureEnhance\RopeCalculate.cpp" />
-    <ClCompile Include="NatureEnhance\Regex.cpp" />
-    <ClCompile Include="NatureEnhance\String.cpp" />
-    <ClCompile Include="NatureEnhance\StringFast.cpp" />
-    <ClCompile Include="NatureEnhance\VarResolver.cpp" />
-    <ClCompile Include="NatureEnhance\d3d_adapter8.cpp" />
-    <ClCompile Include="NatureEnhance\d3d_adapter9.cpp" />
-    <ClCompile Include="NatureEnhance\d3d_version.cpp" />
+    <ClCompile Include="NatureEnhance\Bridge\GraphicModule.cpp" />
+    <ClCompile Include="NatureEnhance\Room\SpriteLayer.cpp" />
+    <ClCompile Include="NatureEnhance\Util\RopeCalculate.cpp" />
+    <ClCompile Include="NatureEnhance\Text\Regex.cpp" />
+    <ClCompile Include="NatureEnhance\Text\String.cpp" />
+    <ClCompile Include="NatureEnhance\Text\StringFast.cpp" />
+    <ClCompile Include="NatureEnhance\Runner\VarResolver.cpp" />
+    <ClCompile Include="NatureEnhance\Render\d3d_adapter8.cpp" />
+    <ClCompile Include="NatureEnhance\Render\d3d_adapter9.cpp" />
+    <ClCompile Include="NatureEnhance\Render\d3d_version.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Create</PrecompiledHeader>
